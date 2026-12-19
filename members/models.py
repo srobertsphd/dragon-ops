@@ -1,7 +1,8 @@
 import uuid
+from typing import ClassVar
+
 from django.db import models
 from django.utils import timezone
-
 
 STATE_CHOICES = [
     ("CA", "California (CA)"),
@@ -71,7 +72,7 @@ class MemberType(models.Model):
     yearly_duration = models.IntegerField(null=True, blank=True)
 
     class Meta:
-        ordering = ["member_type"]
+        ordering: ClassVar[list[str]] = ["member_type"]
         db_table = "members_membertype"
 
     def __str__(self):
@@ -86,7 +87,7 @@ class PaymentMethod(models.Model):
     )  # From CSV: payment_method
 
     class Meta:
-        ordering = ["payment_method"]
+        ordering: ClassVar[list[str]] = ["payment_method"]
         db_table = "members_paymentmethod"
 
     def __str__(self):
@@ -96,25 +97,25 @@ class PaymentMethod(models.Model):
 class MemberManager(models.Manager):
     """Custom manager for Member ID management and member operations"""
 
-    def get_next_available_id(self):
-        """Get the next available member ID (1-1000)"""
-        # Get all active member IDs
-        active_ids = set(
-            self.filter(status="active", member_id__isnull=False).values_list(
-                "member_id", flat=True
-            )
+    def get_taken_member_ids(self):
+        """Return member IDs currently stored on any member record."""
+        return set(
+            self.filter(member_id__isnull=False).values_list("member_id", flat=True)
         )
 
-        # Find first available ID in range 1-1000
+    def get_next_available_id(self):
+        """Get the next available member ID (1-1000)"""
+        taken_ids = self.get_taken_member_ids()
+
         for id_num in range(1, 1001):
-            if id_num not in active_ids:
+            if id_num not in taken_ids:
                 return id_num
 
         return None  # No IDs available
 
     def is_member_id_available(self, member_id):
         """Check if a specific member_id is available for assignment"""
-        return not self.filter(member_id=member_id, status="active").exists()
+        return not self.filter(member_id=member_id).exists()
 
     def get_active_member_ids(self):
         """Get sorted list of all currently active member IDs"""
@@ -126,8 +127,8 @@ class MemberManager(models.Manager):
 
     def get_available_member_ids(self):
         """Get sorted list of all available member IDs (1-1000)"""
-        active_ids = set(self.get_active_member_ids())
-        return [i for i in range(1, 1001) if i not in active_ids]
+        taken_ids = self.get_taken_member_ids()
+        return [i for i in range(1, 1001) if i not in taken_ids]
 
     def get_expired_for_deactivation(self):
         """Get members who are expired 3+ months and should be deactivated"""
@@ -147,6 +148,7 @@ class MemberManager(models.Manager):
             QuerySet of eligible members
         """
         from datetime import date, timedelta
+
         from django.db.models import Max
 
         cutoff_date = date.today() - timedelta(days=days_threshold)
@@ -245,14 +247,28 @@ class Member(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["last_name", "first_name"]
+        ordering: ClassVar[list[str]] = ["last_name", "first_name"]
         db_table = "members_member"
-        indexes = [
+        indexes: ClassVar[list] = [
             models.Index(fields=["member_id"]),
             models.Index(fields=["last_name", "first_name"]),
             models.Index(fields=["status"]),
             models.Index(fields=["expiration_date"]),
         ]
+
+    def save(self, *args, **kwargs):
+        # Inactive/deceased members must release member_id; the DB unique constraint is global.
+        if self.status != "active" and self.member_id is not None:
+            if not self.preferred_member_id:
+                self.preferred_member_id = self.member_id
+            self.member_id = None
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {
+                    "member_id",
+                    "preferred_member_id",
+                }
+        super().save(*args, **kwargs)
 
     def __str__(self):
         display_id = self.member_id if self.member_id else "No ID"
@@ -334,9 +350,9 @@ class Payment(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-date", "-created_at"]
+        ordering: ClassVar[list[str]] = ["-date", "-created_at"]
         db_table = "members_payment"
-        indexes = [
+        indexes: ClassVar[list] = [
             models.Index(fields=["member", "date"]),
             models.Index(fields=["date"]),
             models.Index(fields=["amount"]),

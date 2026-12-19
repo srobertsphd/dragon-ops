@@ -7,11 +7,12 @@ Tests the MemberService class methods:
 - check_duplicate_members()
 """
 
-import pytest
 from datetime import date
 
-from members.services import MemberService
+import pytest
+
 from members.models import Member, MemberType
+from members.services import MemberService
 
 
 @pytest.mark.django_db
@@ -68,8 +69,7 @@ class TestMemberServiceGetSuggestedIds:
 
     def test_get_suggested_ids_skips_inactive_members(self, db, member_type):
         """Test that inactive members don't block ID suggestions"""
-        # Create an inactive member with ID 1
-        Member.objects.create(
+        member = Member.objects.create(
             first_name="Inactive",
             last_name="Member",
             email="inactive@example.com",
@@ -82,7 +82,9 @@ class TestMemberServiceGetSuggestedIds:
 
         next_id, suggested_ids = MemberService.get_suggested_ids(count=5)
 
-        # ID 1 should be available (inactive members don't block)
+        member.refresh_from_db()
+        assert member.member_id is None
+        assert member.preferred_member_id == 1
         assert 1 in suggested_ids
         assert next_id == 1
 

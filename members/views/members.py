@@ -1,15 +1,17 @@
-from django.shortcuts import render, get_object_or_404, redirect
-from django.core.paginator import Paginator
-from django.core.validators import EmailValidator, ValidationError
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.contrib.admin.views.decorators import staff_member_required
-from datetime import datetime, date
+from datetime import date, datetime
 from decimal import Decimal
 
-from ..models import Member, MemberType, Payment, PaymentMethod, STATE_CHOICES
-from ..utils import ensure_end_of_month
+from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.core.validators import EmailValidator, ValidationError
+from django.db import IntegrityError
+from django.shortcuts import get_object_or_404, redirect, render
+
+from ..models import STATE_CHOICES, Member, MemberType, Payment, PaymentMethod
 from ..services import MemberService, PaymentService
+from ..utils import ensure_end_of_month
 
 
 @staff_member_required
@@ -163,8 +165,11 @@ def edit_member_view(request, member_uuid=None):
         )
         return redirect("members:member_detail", member_uuid=member.member_uuid)
 
-    except (ValueError, ValidationError, MemberType.DoesNotExist) as e:
-        messages.error(request, str(e))
+    except (ValueError, ValidationError, IntegrityError, MemberType.DoesNotExist) as e:
+        messages.error(
+            request,
+            "Member ID is already in use" if isinstance(e, IntegrityError) else str(e),
+        )
         _, suggested_ids = MemberService.get_suggested_ids(count=50)
         if member.member_id and member.member_id not in suggested_ids:
             suggested_ids.insert(0, member.member_id)
@@ -409,9 +414,7 @@ def add_member_view(request):
                     )
 
                 # Validate member ID is available
-                if Member.objects.filter(
-                    status="active", member_id=member_id_int
-                ).exists():
+                if Member.objects.filter(member_id=member_id_int).exists():
                     raise ValueError(f"Member ID {member_id_int} is already in use")
 
                 # Validate member type exists
@@ -780,9 +783,7 @@ def add_member_view(request):
                     # Handle member ID - preserve if available, otherwise use next available
                     requested_member_id = member_data["member_id"]
                     if (
-                        Member.objects.filter(
-                            status="active", member_id=requested_member_id
-                        )
+                        Member.objects.filter(member_id=requested_member_id)
                         .exclude(member_uuid=member.member_uuid)
                         .exists()
                     ):
@@ -816,7 +817,7 @@ def add_member_view(request):
                     member.save()
 
                     # Create payment record
-                    payment, was_inactive = PaymentService.process_payment(
+                    payment, _was_inactive = PaymentService.process_payment(
                         member, payment_data
                     )
 
@@ -837,7 +838,7 @@ def add_member_view(request):
                     # Normal flow - create new member
                     member_data["initial_expiration"] = payment_data["new_expiration"]
                     member = MemberService.create_member(member_data)
-                    payment, was_inactive = PaymentService.process_payment(
+                    payment, _was_inactive = PaymentService.process_payment(
                         member, payment_data
                     )
 
@@ -851,8 +852,20 @@ def add_member_view(request):
                     messages.success(request, success_msg)
                     return redirect("members:search")
 
-            except Exception as e:
-                messages.error(request, f"Error processing member and payment: {e}")
+            except (
+                ValueError,
+                KeyError,
+                IntegrityError,
+                Member.DoesNotExist,
+                MemberType.DoesNotExist,
+                PaymentMethod.DoesNotExist,
+            ) as e:
+                error = (
+                    "Member ID is already in use"
+                    if isinstance(e, IntegrityError)
+                    else str(e)
+                )
+                messages.error(request, f"Error processing member and payment: {error}")
                 return redirect("members:add_member")
         else:
             # User cancelled or invalid request

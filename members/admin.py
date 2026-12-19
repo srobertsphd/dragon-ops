@@ -1,35 +1,38 @@
-from django.contrib import admin
+from typing import ClassVar
+
 from django import forms
-from django.db import models
-from django.contrib.auth.views import LoginView
+from django.contrib import admin
 from django.contrib.auth import REDIRECT_FIELD_NAME
+from django.contrib.auth.views import LoginView
+from django.db import models
 from django.utils.http import url_has_allowed_host_and_scheme
-from .models import Member, MemberType, PaymentMethod, Payment
+
+from .models import Member, MemberType, Payment, PaymentMethod
 
 
 @admin.register(MemberType)
 class MemberTypeAdmin(admin.ModelAdmin):
-    list_display = [
+    list_display: ClassVar[list[str]] = [
         "member_type",
         "member_dues",
         "num_months",
     ]
-    list_filter = []
-    search_fields = ["member_type"]
-    ordering = ["member_type"]
+    list_filter: ClassVar[list[str]] = []
+    search_fields: ClassVar[list[str]] = ["member_type"]
+    ordering: ClassVar[list[str]] = ["member_type"]
 
 
 @admin.register(PaymentMethod)
 class PaymentMethodAdmin(admin.ModelAdmin):
-    list_display = ["payment_method"]
-    list_filter = []
-    search_fields = ["payment_method"]
-    ordering = ["payment_method"]
+    list_display: ClassVar[list[str]] = ["payment_method"]
+    list_filter: ClassVar[list[str]] = []
+    search_fields: ClassVar[list[str]] = ["payment_method"]
+    ordering: ClassVar[list[str]] = ["payment_method"]
 
 
 @admin.register(Member)
 class MemberAdmin(admin.ModelAdmin):
-    formfield_overrides = {
+    formfield_overrides: ClassVar[dict] = {
         models.TextField: {"widget": forms.Textarea(attrs={"rows": 2, "cols": 50})},
     }
 
@@ -47,9 +50,9 @@ class MemberAdmin(admin.ModelAdmin):
 
     class Media:
         js = ("members/js/phone_format.js",)
-        css = {"all": ("members/css/admin_member_id_width.css",)}
+        css: ClassVar[dict] = {"all": ("members/css/admin_member_id_width.css",)}
 
-    list_display = [
+    list_display: ClassVar[list[str]] = [
         "member_id",
         "first_name",
         "last_name",
@@ -59,16 +62,21 @@ class MemberAdmin(admin.ModelAdmin):
         "expiration_date",
         "home_phone",
     ]
-    list_filter = ["member_type", "status", "home_state", "date_joined"]
-    search_fields = [
+    list_filter: ClassVar[list[str]] = [
+        "member_type",
+        "status",
+        "home_state",
+        "date_joined",
+    ]
+    search_fields: ClassVar[list[str]] = [
         "member_id",
         "first_name",
         "last_name",
         "email",
         "home_phone",
     ]
-    ordering = ["member_id"]
-    readonly_fields = ["member_uuid", "created_at", "updated_at"]
+    ordering: ClassVar[list[str]] = ["member_id"]
+    readonly_fields: ClassVar[list[str]] = ["member_uuid", "created_at", "updated_at"]
 
     fieldsets = (
         (
@@ -122,7 +130,7 @@ class MemberAdmin(admin.ModelAdmin):
     )
 
     # Bulk actions
-    actions = ["make_active", "make_inactive", "mark_deceased"]
+    actions: ClassVar[list[str]] = ["make_active", "make_inactive", "mark_deceased"]
 
     def make_active(self, request, queryset):
         queryset.update(status="active", date_inactivated=None)
@@ -131,25 +139,30 @@ class MemberAdmin(admin.ModelAdmin):
     make_active.short_description = "Mark selected members as active"
 
     def make_inactive(self, request, queryset):
-        from django.utils import timezone
-
-        queryset.update(status="inactive", date_inactivated=timezone.now().date())
-        self.message_user(request, f"{queryset.count()} members marked as inactive.")
+        count = queryset.count()
+        for member in queryset:
+            member.deactivate()
+        self.message_user(request, f"{count} members marked as inactive.")
 
     make_inactive.short_description = "Mark selected members as inactive"
 
     def mark_deceased(self, request, queryset):
         from django.utils import timezone
 
-        queryset.update(status="deceased", date_inactivated=timezone.now().date())
-        self.message_user(request, f"{queryset.count()} members marked as deceased.")
+        today = timezone.now().date()
+        count = queryset.count()
+        for member in queryset:
+            member.status = "deceased"
+            member.date_inactivated = today
+            member.save()
+        self.message_user(request, f"{count} members marked as deceased.")
 
     mark_deceased.short_description = "Mark selected members as deceased"
 
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
-    list_display = [
+    list_display: ClassVar[list[str]] = [
         "member",
         "amount",
         "date",
@@ -157,16 +170,16 @@ class PaymentAdmin(admin.ModelAdmin):
         "receipt_number",
         "new_expiration_date",
     ]
-    list_filter = ["payment_method", "date"]
-    search_fields = [
+    list_filter: ClassVar[list[str]] = ["payment_method", "date"]
+    search_fields: ClassVar[list[str]] = [
         "member__first_name",
         "member__last_name",
         "member__member_id",
         "amount",
         "receipt_number",
     ]
-    ordering = ["-date"]
-    readonly_fields = ["created_at", "updated_at"]
+    ordering: ClassVar[list[str]] = ["-date"]
+    readonly_fields: ClassVar[list[str]] = ["created_at", "updated_at"]
     date_hierarchy = "date"
 
     fieldsets = (
@@ -205,14 +218,12 @@ class CustomAdminLoginView(LoginView):
     def get_success_url(self):
         # Check if there's a 'next' parameter (user requested specific redirect)
         redirect_to = self.request.GET.get(REDIRECT_FIELD_NAME, "")
-        if redirect_to:
-            # Validate the redirect URL is safe
-            if url_has_allowed_host_and_scheme(
-                url=redirect_to,
-                allowed_hosts={self.request.get_host()},
-                require_https=self.request.is_secure(),
-            ):
-                return redirect_to
+        if redirect_to and url_has_allowed_host_and_scheme(
+            url=redirect_to,
+            allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            return redirect_to
 
         # Default: redirect to main app instead of /admin/
         return "/"

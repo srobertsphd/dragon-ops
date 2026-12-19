@@ -1,7 +1,8 @@
-from datetime import timedelta, date
-from django.shortcuts import render
-from django.db.models import Q
+from datetime import date, timedelta
+
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.shortcuts import render
 
 from ..models import Member, Payment
 
@@ -26,11 +27,7 @@ def search_view(request):
     total_payments_count = Payment.objects.count()
 
     # Calculate available IDs (1-1000 range)
-    used_ids = set(
-        Member.objects.filter(status="active", member_id__isnull=False).values_list(
-            "member_id", flat=True
-        )
-    )
+    used_ids = Member.objects.get_taken_member_ids()
     available_ids_count = 1000 - len(used_ids)
 
     # Start with base queryset and apply status filter

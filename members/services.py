@@ -5,8 +5,9 @@ This module contains service classes that encapsulate business logic
 for member and payment operations, separating concerns from views.
 """
 
+from datetime import date, datetime
 from decimal import Decimal
-from datetime import datetime, date
+
 from .models import Member, MemberType, Payment, PaymentMethod
 from .utils import add_months_to_date, ensure_end_of_month
 
@@ -215,11 +216,7 @@ class MemberService:
         Returns:
             tuple: (next_id, list_of_suggested_ids)
         """
-        used_ids = set(
-            Member.objects.filter(status="active", member_id__isnull=False).values_list(
-                "member_id", flat=True
-            )
-        )
+        used_ids = Member.objects.get_taken_member_ids()
 
         suggested_ids = []
         for id_num in range(1, 1001):  # Search range 1-1000
@@ -348,7 +345,7 @@ class MemberService:
             )
 
         if (
-            Member.objects.filter(status="active", member_id=member_id_int)
+            Member.objects.filter(member_id=member_id_int)
             .exclude(member_uuid=member.member_uuid)
             .exists()
         ):
