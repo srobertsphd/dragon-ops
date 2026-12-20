@@ -20,7 +20,8 @@ The report shows **counts and amounts only, never member names**. Alano clubs se
 | Delinquency measured as of | The report **end date**, rebuilt from payment history |
 | Length | Two pages |
 | Extra statistics | Membership change chart, dues by payment method, tenure, plus renewal rate, monthly dues chart, expected renewals in the next 60 days |
-| Deferred | Prepaid dues covering future months, missing contact info counts, comparison with last year, reactivation tracking |
+| Deferred | Prepaid dues covering future months, missing contact info counts, comparison with last year |
+| Depends on | The reactivation date plan (`2026-12-20-reactivation-date-backfill.md`). See "Reactivation date" below. |
 
 ## Part 1 — Month picker
 
@@ -91,6 +92,12 @@ All counts below use these two definitions. Payments without `new_expiration_dat
 
 The membership change chart must balance. A test checks start plus new plus returning minus lapsed equals end.
 
+### Reactivation date
+
+- **Run the reactivation backfill before trusting any numbers from step 2 on.** Until it runs, 53 members have their reactivation date stored as `date_joined`. They are left out of "members as of D" for earlier dates, counted as New instead of Returning, and given the wrong tenure.
+- **New members** use `date_joined` only.
+- **Returning** stays defined by payment history, as above. `date_reactivated` holds only the most recent return, so it cannot count every return in a multi-year range. A test checks that every member with `date_reactivated` in the range who is a member on the end date and joined before the range is counted as Returning.
+
 ## Files
 
 | File | Change | Estimated lines |
@@ -107,7 +114,7 @@ If `board_summary.py` grows past roughly 400 lines, split it into `board_summary
 ## Steps
 
 1. **Month picker.** Helpers, view, template, and view tests. Release this on its own.
-2. **Correct the members count.** Add the expiration-as-of-date helper and report members as of the end date instead of today. Add tests.
+2. **Correct the members count.** Requires the reactivation backfill to have run in production. Add the expiration-as-of-date helper and report members as of the end date instead of today. Add tests.
 3. **Page 2 data.** New members, lapsed, returning, behind on dues, tenure, expected renewals, with tests.
 4. **Page 1 additions.** Dues by payment method, renewal rate, monthly dues.
 5. **Drawing.** Summary tiles, progress bars, monthly dues chart, membership change chart, delinquency stacked bar, page 2 layout.
@@ -118,4 +125,4 @@ If `board_summary.py` grows past roughly 400 lines, split it into `board_summary
 - Prepaid dues: money received in the range that pays for months after the end date.
 - Active members missing email or phone.
 - Comparison with the same months last year, shown as tile arrows and lighter chart bars.
-- Recording reactivations, which needs a new field or log, so returning members can be counted directly.
+- Counting every return directly, which needs a status history table. `date_reactivated` records only the most recent one.
