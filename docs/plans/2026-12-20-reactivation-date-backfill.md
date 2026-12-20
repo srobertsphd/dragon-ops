@@ -18,7 +18,7 @@ Three paths reactivate a member. None of them records a reactivation date.
 | Path | What it does today |
 |---|---|
 | **Reactivate Member** form (`members/views/members.py`) | Line 283 fills Date Joined with today. Line 814 saves `member.date_joined = date.today()`, ignoring whatever was typed in the form. |
-| **Add Payment** for an inactive member (`PaymentService.process_payment`, `members/services.py` line 195) | Sets the member active and clears `date_inactivated`. Leaves `date_joined` alone. |
+| **Add Payment** for an inactive member (`PaymentService.process_payment`, `members/services.py` line 195) | Sets the member active and clears `date_inactivated`. Leaves `date_joined` alone. The app has no link to it: the member page shows Add Payment only for active members. It is reachable only by a typed or bookmarked URL, or a payment form left open while the member was made inactive. |
 | **Django admin** "Mark selected members as active" (`members/admin.py` line 136) | `queryset.update(status="active", date_inactivated=None)`. Skips `save()`. |
 
 So a returning member either looks brand new or looks like they never left, and nothing records when they came back.
@@ -53,12 +53,16 @@ So a returning member either looks brand new or looks like they never left, and 
 
 ### 2. Reactivation paths
 
+After this change, a member can be reactivated only through the Reactivate Member form or the Django admin action.
+
 | Path | Change |
 |---|---|
 | Reactivate Member form, line 283 | Fill Date Joined with the member's existing `date_joined` |
-| Reactivate Member form, line 814 | Keep `date_joined` from the form instead of today. Set `date_reactivated` to today. This path must set it itself: it saves the member as active (lines 823–824) before calling `process_payment`, so `process_payment` sees an active member and does nothing. |
-| `PaymentService.process_payment` when the member was inactive | Set `date_reactivated` to the payment date |
+| Reactivate Member form, line 814 | Keep `date_joined` from the form instead of today. Set `date_reactivated` to today. |
 | Admin "Mark selected members as active" | Add `date_reactivated=date.today()` to the `update()` call |
+| Add Payment (`views/payments.py`, form step line 50 and confirm step line 137) | Refuse inactive members the same way deceased members are refused, with the message "Inactive members must be reactivated first." and a redirect to the member page, where Reactivate Member is shown |
+
+`PaymentService.process_payment` keeps its inactive-to-active code. The Reactivate form calls it after saving the member as active (lines 823–824), so that code no longer runs from the app. It does not set `date_reactivated`.
 
 ### 3. Showing and editing the date
 
@@ -130,7 +134,8 @@ These treat `date_joined` as "recently added". They include returning members to
 | `members/models.py` | New field | ~1 |
 | `members/migrations/0006_member_date_reactivated.py` | Generated | ~15 |
 | `members/views/members.py` | Reactivation keeps `date_joined` and sets `date_reactivated`. Edit view reads the field. | ~10 |
-| `members/services.py` | Set on reactivating payment. `update_member` handles the field. | ~10 |
+| `members/services.py` | `update_member` handles the field | ~8 |
+| `members/views/payments.py` | Refuse inactive members on Add Payment | ~4 |
 | `members/admin.py` | Bulk action and fieldset | ~2 |
 | `members/templates/members/member_detail.html` | Last Reactivated row | ~5 |
 | `members/templates/members/edit_member.html` | Last Reactivated field | ~8 |
@@ -144,7 +149,8 @@ These treat `date_joined` as "recently added". They include returning members to
 ### Tests
 
 - Update `tests/test_views.py` line 811, which asserts `date_joined == date.today()` after reactivation. It should assert the original date is kept and `date_reactivated` is today.
-- Payment for an inactive member sets `date_reactivated` to the payment date.
+- Add Payment refuses an inactive member at both the form step and the confirm step, and creates no payment.
+- Existing inactive-member payment tests are unaffected: `tests/test_payment_service.py` calls `process_payment` directly, and `tests/test_views.py` and `tests/test_duplicate_payment_warnings.py` use the Reactivate Member flow.
 - Admin bulk action sets `date_reactivated`.
 - Edit Member: field shown only when set, saves a valid date, rejects a future date or one before `date_joined`, and leaves the date alone when the field is not posted.
 - `bulk_load_from_json` restores `date_reactivated`, and loads an older backup without the key.
@@ -153,7 +159,7 @@ These treat `date_joined` as "recently added". They include returning members to
 
 ## Steps
 
-1. Field, migration, all three reactivation paths, `bulk_restore.py`, and `csv_backup.py`, with tests. Deploy this first so no more join dates are overwritten and syncs keep the new field.
+1. Field, migration, both reactivation paths, the Add Payment block, `bulk_restore.py`, and `csv_backup.py`, with tests. Deploy this first so no more join dates are overwritten and syncs keep the new field.
 2. Migrate dev. Update `DATABASE_SYNC_GUIDE.md` with the order above.
 3. Member detail row, Edit Member field, and admin fieldset, with tests.
 4. Build the backfill CSV locally from backups and the import files. Review it by hand.
