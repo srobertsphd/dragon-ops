@@ -27,4 +27,4 @@ logs/
 *.sqlite3
 *.db
 
-.cursor/
+

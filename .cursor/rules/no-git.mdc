@@ -1,0 +1,12 @@
+---
+description: The agent never runs git or GitHub commands; the user handles all of them
+alwaysApply: true
+---
+# No git or GitHub actions
+
+- Do not run any git command: no checkout, switch, branch, pull, fetch, merge, rebase, commit, push, stash, reset, restore, or tag. This includes read-only commands like status, log, and diff.
+- Do not run `gh` or anything else that touches GitHub: no pull requests, issues, or releases.
+- Work only in whatever branch is checked out. Never change it.
+- When a plan or doc says to run a git step (for example `git checkout main` or "create a branch"), stop and ask the user to do it.
+- All git and GitHub changes are handled by the user.
+- After finishing the steps of a plan, give the user a ready-to-use commit message in a code block: a short subject line under 72 characters, a blank line, then bullets of what changed. Never run the commit yourself.
