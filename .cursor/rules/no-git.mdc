@@ -1,0 +1,12 @@
+---
+description: The agent may read git state but never changes it unless the user says so
+alwaysApply: true
+---
+# Git and GitHub: look, don't change
+
+- Read-only git commands are allowed: `git status`, `git diff`, `git log`, `git show`, `git branch` (listing only).
+- Do not run any git command that changes anything (checkout, switch, branch create/delete, pull, fetch, merge, rebase, commit, push, stash, reset, restore, tag, add) unless the user explicitly tells you to run that command.
+- Do not run `gh` or anything else that changes GitHub (pull requests, issues, releases) unless the user explicitly tells you to.
+- Work only in whatever branch is checked out. Never change it.
+- When a plan or doc says to run a git step (for example `git checkout main` or "create a branch"), stop and ask the user to do it.
+- After finishing the steps of a plan, give the user a ready-to-use commit message in a code block: a short subject line under 72 characters, a blank line, then bullets of what changed. Never run the commit yourself.

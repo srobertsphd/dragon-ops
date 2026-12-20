@@ -117,6 +117,7 @@ def edit_member_view(request, member_uuid=None):
     milestone_date = request.POST.get("milestone_date")
     skip_milestone = request.POST.get("skip_milestone") == "on"
     date_joined = request.POST.get("date_joined")
+    date_reactivated = request.POST.get("date_reactivated")
     expiration_date = request.POST.get("expiration_date") or request.POST.get(
         "override_expiration"
     )
@@ -157,6 +158,8 @@ def edit_member_view(request, member_uuid=None):
             "home_zip": home_zip,
             "home_phone": home_phone,
         }
+        if date_reactivated is not None:
+            member_data["date_reactivated"] = date_reactivated
 
         MemberService.update_member(member, member_data)
 
@@ -191,6 +194,7 @@ def edit_member_view(request, member_uuid=None):
                     "member_id": member_id,
                     "milestone_date": milestone_date,
                     "date_joined": date_joined,
+                    "date_reactivated": date_reactivated,
                     "expiration_date": expiration_date,
                     "home_address": home_address,
                     "home_city": home_city,
@@ -280,7 +284,7 @@ def add_member_view(request):
                 "milestone_date": reactivate_member.milestone_date.isoformat()
                 if reactivate_member.milestone_date
                 else "",
-                "date_joined": date.today().isoformat(),  # Set to today for reactivation
+                "date_joined": reactivate_member.date_joined.isoformat(),
                 "home_address": reactivate_member.home_address,
                 "home_city": reactivate_member.home_city,
                 "home_state": reactivate_member.home_state,
@@ -811,7 +815,10 @@ def add_member_view(request):
                         if member_data.get("milestone_date")
                         else None
                     )
-                    member.date_joined = date.today()  # Set to today for reactivation
+                    member.date_joined = datetime.fromisoformat(
+                        member_data["date_joined"]
+                    ).date()
+                    member.date_reactivated = date.today()
                     member.home_address = member_data["home_address"]
                     member.home_city = member_data["home_city"]
                     member.home_state = member_data["home_state"]

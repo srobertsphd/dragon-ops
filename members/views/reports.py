@@ -1,18 +1,18 @@
 from datetime import date, timedelta
 
-from django.db import transaction
-from django.db.models import Prefetch
-from django.db.models.functions import ExtractDay
-from django.http import HttpResponse
-from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.db import DatabaseError, transaction
+from django.db.models import Prefetch, Q
+from django.db.models.functions import ExtractDay
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
 
 from ..models import Member, Payment
 from ..reports.badges import badge_content, generate_badges_pdf
 from ..reports.board_summary import board_summary_data, generate_board_summary_pdf
+from ..reports.csv_backup import build_csv_backup_zip, get_export_schema
 from ..reports.excel import generate_expires_two_months_excel
-from ..reports.csv_backup import get_export_schema, build_csv_backup_zip
 from ..services import MemberService, PaymentService
 
 
@@ -496,8 +496,8 @@ def deactivate_expired_members_report_view(request):
                             )
                     else:
                         errors.append(f"{member.full_name} is not expired 90+ days")
-                except Exception as e:
-                    errors.append(f"Error deactivating {member.full_name}: {str(e)}")
+                except DatabaseError as e:
+                    errors.append(f"Error deactivating {member.full_name}: {e!s}")
 
         if deactivated_count > 0:
             messages.success(
@@ -563,8 +563,18 @@ def expires_two_months_export_view(request):
 
 
 MONTH_NAMES = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ]
 
 
@@ -584,11 +594,10 @@ def _posted_date_range(post, today):
 
 def _members_for_badges(start, end):
     return Member.objects.filter(
+        Q(date_joined__range=(start, end)) | Q(date_reactivated__range=(start, end)),
         status="active",
         member_id__isnull=False,
-        date_joined__gte=start,
-        date_joined__lte=end,
-    ).order_by("date_joined", "last_name", "first_name")
+    ).order_by("last_name", "first_name")
 
 
 def _badge_pdf_response(members, start, end, inline=False):
@@ -604,7 +613,7 @@ def _badge_pdf_response(members, start, end, inline=False):
 
 @staff_member_required
 def badges_view(request):
-    """Preview and print Avery L4787 badges for members who joined in a date range."""
+    """Preview and print Avery L4787 badges for members who joined or were reactivated in a date range."""
     today = date.today()
     start_date = today - timedelta(days=30)
     end_date = today
@@ -618,7 +627,9 @@ def badges_view(request):
             members = _members_for_badges(start_date, end_date)
             if members:
                 return _badge_pdf_response(members, start_date, end_date, inline=True)
-            messages.warning(request, "No new members in that date range.")
+            messages.warning(
+                request, "No new or reactivated members in that date range."
+            )
 
     elif request.method == "POST":
         start_date, end_date, error = _posted_date_range(request.POST, today)
@@ -627,14 +638,14 @@ def badges_view(request):
         else:
             members = _members_for_badges(start_date, end_date)
             if not members:
-                messages.warning(request, "No new members in that date range.")
+                messages.warning(
+                    request, "No new or reactivated members in that date range."
+                )
             elif request.POST.get("action") == "generate":
                 return _badge_pdf_response(members, start_date, end_date)
             else:
                 badges = [
-                    badge_content(
-                        m.first_name, m.last_name, m.member_id, m.date_joined
-                    )
+                    badge_content(m.first_name, m.last_name, m.member_id, m.date_joined)
                     for m in members
                 ]
 
@@ -734,7 +745,9 @@ def address_labels_view(request):
 
         if action == "generate":
             if not with_address:
-                messages.warning(request, f"No members with addresses for {month_name}.")
+                messages.warning(
+                    request, f"No members with addresses for {month_name}."
+                )
                 return redirect("members:address_labels")
 
             from ..reports.address_labels import generate_address_labels_pdf
@@ -743,16 +756,20 @@ def address_labels_view(request):
 
         # Preview
         if not with_address and not without_address:
-            messages.warning(request, f"No active members have milestones in {month_name}.")
+            messages.warning(
+                request, f"No active members have milestones in {month_name}."
+            )
             return redirect("members:address_labels")
 
-        context.update({
-            "with_address": with_address,
-            "without_address": without_address,
-            "selected_month": month,
-            "selected_month_name": month_name,
-            "default_month": month,
-        })
+        context.update(
+            {
+                "with_address": with_address,
+                "without_address": without_address,
+                "selected_month": month,
+                "selected_month_name": month_name,
+                "default_month": month,
+            }
+        )
 
     return render(request, "members/reports/address_labels.html", context)
 
@@ -765,7 +782,9 @@ def csv_backup_export_view(request):
             build_csv_backup_zip(),
             content_type="application/zip",
         )
-        response["Content-Disposition"] = f'attachment; filename="csv_backup_{date.today().isoformat()}.zip"'
+        response["Content-Disposition"] = (
+            f'attachment; filename="csv_backup_{date.today().isoformat()}.zip"'
+        )
         return response
     return render(
         request,

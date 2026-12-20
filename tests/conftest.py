@@ -5,6 +5,7 @@ This file ensures Django is configured before any Django imports happen.
 """
 
 import os
+
 import django
 from django.conf import settings
 
@@ -15,7 +16,5 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "alano_club_site.settings")
 if not settings.configured:
     django.setup()
 
-    # Override static files storage for tests to avoid manifest issues
-    settings.STATICFILES_STORAGE = (
-        "django.contrib.staticfiles.storage.StaticFilesStorage"
-    )
+# Override static files storage for tests to avoid manifest issues
+settings.STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"

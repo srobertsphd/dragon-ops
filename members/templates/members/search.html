@@ -150,6 +150,7 @@
                                                 {% if member.member_type %}{{ member.member_type.member_type }}{% endif %}
                                                 {% if member.email %} • {{ member.email }}{% endif %}
                                                 {% if member.date_joined %} • Joined: {{ member.date_joined|date:"M j, Y" }}{% endif %}
+                                                {% if member.date_reactivated %} • Reactivated: {{ member.date_reactivated|date:"M j, Y" }}{% endif %}
                                             </small>
                                         </div>
                                         <div class="text-end">

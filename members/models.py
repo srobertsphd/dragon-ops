@@ -232,6 +232,7 @@ class Member(models.Model):
     )  # "Milestone" - Sobriety date
     date_joined = models.DateField()  # "Date Joined" - Club membership start
     date_inactivated = models.DateField(null=True, blank=True)
+    date_reactivated = models.DateField(null=True, blank=True)
 
     # Contact Information (CSV: current_members.csv)
     home_address = models.TextField(blank=True)  # "home_address"
@@ -327,6 +328,7 @@ class Member(models.Model):
 
         self.status = "active"
         self.date_inactivated = None
+        self.date_reactivated = timezone.now().date()
         self.save()
 
 

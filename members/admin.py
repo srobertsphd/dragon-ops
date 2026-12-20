@@ -105,7 +105,12 @@ class MemberAdmin(admin.ModelAdmin):
         (
             "Membership Status",
             {
-                "fields": ("status", "expiration_date", "date_inactivated"),
+                "fields": (
+                    "status",
+                    "expiration_date",
+                    "date_inactivated",
+                    "date_reactivated",
+                ),
             },
         ),
         (
@@ -133,8 +138,11 @@ class MemberAdmin(admin.ModelAdmin):
     actions: ClassVar[list[str]] = ["make_active", "make_inactive", "mark_deceased"]
 
     def make_active(self, request, queryset):
-        queryset.update(status="active", date_inactivated=None)
-        self.message_user(request, f"{queryset.count()} members marked as active.")
+        inactive = queryset.filter(status="inactive")
+        count = inactive.count()
+        for member in inactive:
+            member.reactivate()
+        self.message_user(request, f"{count} members marked as active.")
 
     make_active.short_description = "Mark selected members as active"
 

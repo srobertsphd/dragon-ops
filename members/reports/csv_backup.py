@@ -53,6 +53,7 @@ CSV_EXPORT_SCHEMA = [
             ("milestone_date", "Sobriety/milestone date"),
             ("date_joined", "Club join date"),
             ("date_inactivated", "Inactivation date if applicable"),
+            ("date_reactivated", "Most recent reactivation date if applicable"),
             ("home_address", "Street address"),
             ("home_city", "City"),
             ("home_state", "State code"),
@@ -108,12 +109,14 @@ def generate_member_types_csv(queryset=None) -> str:
     writer = csv.writer(out, delimiter=";")
     writer.writerow([c[0] for c in CSV_EXPORT_SCHEMA[0]["columns"]])
     for row in queryset:
-        writer.writerow([
-            _csv_value(row.id),
-            _csv_value(row.member_type),
-            _csv_value(row.member_dues),
-            _csv_value(row.num_months),
-        ])
+        writer.writerow(
+            [
+                _csv_value(row.id),
+                _csv_value(row.member_type),
+                _csv_value(row.member_dues),
+                _csv_value(row.num_months),
+            ]
+        )
     return out.getvalue()
 
 
@@ -125,10 +128,12 @@ def generate_payment_methods_csv(queryset=None) -> str:
     writer = csv.writer(out, delimiter=";")
     writer.writerow([c[0] for c in CSV_EXPORT_SCHEMA[1]["columns"]])
     for row in queryset:
-        writer.writerow([
-            _csv_value(row.id),
-            _csv_value(row.payment_method),
-        ])
+        writer.writerow(
+            [
+                _csv_value(row.id),
+                _csv_value(row.payment_method),
+            ]
+        )
     return out.getvalue()
 
 
@@ -141,30 +146,33 @@ def generate_members_csv(queryset=None) -> str:
     writer.writerow([c[0] for c in CSV_EXPORT_SCHEMA[2]["columns"]])
     for m in queryset:
         mt = m.member_type
-        writer.writerow([
-            _csv_value(m.member_uuid),
-            _csv_value(m.member_id),
-            _csv_value(m.preferred_member_id),
-            _csv_value(m.first_name),
-            _csv_value(m.last_name),
-            _csv_value(m.email),
-            _csv_value(m.member_type_id),
-            _csv_value(mt.member_type if mt else None),
-            _csv_value(mt.member_dues if mt else None),
-            _csv_value(mt.num_months if mt else None),
-            _csv_value(m.status),
-            _csv_value(m.expiration_date),
-            _csv_value(m.milestone_date),
-            _csv_value(m.date_joined),
-            _csv_value(m.date_inactivated),
-            _csv_value(m.home_address),
-            _csv_value(m.home_city),
-            _csv_value(m.home_state),
-            _csv_value(m.home_zip),
-            _csv_value(m.home_phone),
-            _csv_value(m.created_at),
-            _csv_value(m.updated_at),
-        ])
+        writer.writerow(
+            [
+                _csv_value(m.member_uuid),
+                _csv_value(m.member_id),
+                _csv_value(m.preferred_member_id),
+                _csv_value(m.first_name),
+                _csv_value(m.last_name),
+                _csv_value(m.email),
+                _csv_value(m.member_type_id),
+                _csv_value(mt.member_type if mt else None),
+                _csv_value(mt.member_dues if mt else None),
+                _csv_value(mt.num_months if mt else None),
+                _csv_value(m.status),
+                _csv_value(m.expiration_date),
+                _csv_value(m.milestone_date),
+                _csv_value(m.date_joined),
+                _csv_value(m.date_inactivated),
+                _csv_value(m.date_reactivated),
+                _csv_value(m.home_address),
+                _csv_value(m.home_city),
+                _csv_value(m.home_state),
+                _csv_value(m.home_zip),
+                _csv_value(m.home_phone),
+                _csv_value(m.created_at),
+                _csv_value(m.updated_at),
+            ]
+        )
     return out.getvalue()
 
 
@@ -176,23 +184,25 @@ def generate_payments_csv_backup(queryset=None) -> str:
     writer = csv.writer(out, delimiter=";")
     writer.writerow([c[0] for c in CSV_EXPORT_SCHEMA[3]["columns"]])
     for p in queryset:
-        writer.writerow([
-            _csv_value(p.id),
-            _csv_value(p.member_id),
-            _csv_value(p.member.member_id),
-            _csv_value(p.member.last_name),
-            _csv_value(p.member.first_name),
-            _csv_value(p.payment_method_id),
-            _csv_value(
-                p.payment_method.payment_method if p.payment_method else None
-            ),
-            _csv_value(p.amount),
-            _csv_value(p.date),
-            _csv_value(p.receipt_number),
-            _csv_value(p.new_expiration_date),
-            _csv_value(p.created_at),
-            _csv_value(p.updated_at),
-        ])
+        writer.writerow(
+            [
+                _csv_value(p.id),
+                _csv_value(p.member_id),
+                _csv_value(p.member.member_id),
+                _csv_value(p.member.last_name),
+                _csv_value(p.member.first_name),
+                _csv_value(p.payment_method_id),
+                _csv_value(
+                    p.payment_method.payment_method if p.payment_method else None
+                ),
+                _csv_value(p.amount),
+                _csv_value(p.date),
+                _csv_value(p.receipt_number),
+                _csv_value(p.new_expiration_date),
+                _csv_value(p.created_at),
+                _csv_value(p.updated_at),
+            ]
+        )
     return out.getvalue()
 
 

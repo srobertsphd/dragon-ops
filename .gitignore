@@ -6,6 +6,7 @@ dist/
 wheels/
 *.egg-info
 .pytest_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv
@@ -27,4 +28,4 @@ logs/
 *.sqlite3
 *.db
 
-.cursor/
+

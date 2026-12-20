@@ -1,0 +1,18 @@
+---
+description: Run ruff check and ruff format on every Python file changed in a turn
+alwaysApply: true
+---
+# Ruff before finishing
+
+Before ending any turn that changes Python files, run ruff on exactly the files you changed:
+
+```bash
+uvx ruff check --fix <changed files>
+uvx ruff format <changed files>
+uvx ruff check <changed files>
+```
+
+- Ruff is not a project dependency; use `uvx ruff`, not `uv run ruff`.
+- Fix every remaining warning in those files, including ones on lines you did not touch. Do not add `# noqa` to silence a warning.
+- Do not run ruff on files you did not change.
+- Report what ruff changed, especially any fix beyond formatting.

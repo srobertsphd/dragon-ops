@@ -365,6 +365,18 @@ class MemberService:
         if date_joined_obj > date.today():
             raise ValueError("Date joined cannot be in the future")
 
+        date_reactivated_obj = member.date_reactivated
+        if "date_reactivated" in member_data:
+            if not member_data["date_reactivated"]:
+                raise ValueError("Last reactivated date is required")
+            date_reactivated_obj = datetime.fromisoformat(
+                member_data["date_reactivated"]
+            ).date()
+            if date_reactivated_obj > date.today():
+                raise ValueError("Last reactivated date cannot be in the future")
+            if date_reactivated_obj < date_joined_obj:
+                raise ValueError("Last reactivated date cannot be before date joined")
+
         if _is_life_type(member_type):
             expiration_date_obj = LIFETIME_EXPIRATION
         else:
@@ -379,6 +391,7 @@ class MemberService:
         member.member_id = member_id_int
         member.milestone_date = milestone_date_obj
         member.date_joined = date_joined_obj
+        member.date_reactivated = date_reactivated_obj
         member.expiration_date = expiration_date_obj
         member.home_address = member_data["home_address"]
         member.home_city = member_data["home_city"]

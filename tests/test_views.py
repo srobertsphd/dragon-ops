@@ -767,7 +767,7 @@ class TestMemberReactivation:
             "member_type": str(member_type.pk),
             "member_id": "251",
             "milestone_date": "2018-01-01",
-            "date_joined": "2025-11-30",
+            "date_joined": "2020-01-01",
             "home_address": "456 New St",
             "home_city": "New City",
             "home_state": "NY",
@@ -808,7 +808,8 @@ class TestMemberReactivation:
 
         # Verify reactivation-specific fields
         assert member.status == "active"
-        assert member.date_joined == date.today()  # Set to today
+        assert member.date_joined == date(2020, 1, 1)
+        assert member.date_reactivated == date.today()
 
         # Verify payment was created
         assert Payment.objects.filter(

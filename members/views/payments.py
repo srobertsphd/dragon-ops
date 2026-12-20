@@ -51,6 +51,10 @@ def add_payment_view(request):
             messages.error(request, "Cannot add payments for deceased members.")
             return _back_from_payment(member.member_uuid)
 
+        if member.status == "inactive":
+            messages.error(request, "Inactive members must be reactivated first.")
+            return _back_from_payment(member.member_uuid)
+
         # Check if this is a Life member - no payments allowed
         if member.member_type and member.member_type.member_type == "Life":
             context = {
@@ -136,6 +140,12 @@ def add_payment_view(request):
                 # Don't allow payments for deceased members
                 if member.status == "deceased":
                     raise ValueError("Cannot add payments for deceased members")
+
+                if member.status == "inactive":
+                    messages.error(
+                        request, "Inactive members must be reactivated first."
+                    )
+                    return _back_from_payment(member.member_uuid)
 
                 override_expiration = request.POST.get("override_expiration")
 
