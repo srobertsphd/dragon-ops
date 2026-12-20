@@ -19,7 +19,7 @@ Covers, in order:
   ```
 
   Load `.env` into the shell first (`set -a; source .env; set +a`) so `$DATABASE_URL_PROD` is set.
-- **Local commands that read production use your local code.** `backup_database --db-type prod` and `sync_prod_to_dev` run `dumpdata` from your checkout. If your checkout has a migration production does not have yet, both fail with "column does not exist". Before a deploy that adds a migration, take the production backup from `main`, or with the web app's Reports → Database Backup, which runs the deployed code.
+- **Local commands that read production use your local code.** `backup_database --db-type prod` and `sync_prod_to_dev` run `dumpdata` from your checkout. If your checkout has a migration production does not have yet, both fail with "column does not exist". Before a deploy that adds a migration, take the production backup from `main`, or with the web app's Reports → Backup to JSON, which runs the deployed code.
 - **There is no supported production restore.** `restore_dev_from_backup` refuses production. Each production data change needs its own rollback: a dry run first, and a revert where possible.
 - **Production backups:** `uv run python manage.py backup_database --db-type prod` saves to `backups/prod/`. Take one before and after each production change.
 - **Dev refresh:** `uv run python manage.py sync_prod_to_dev`. The dev schema must match the code first: run `uv run python manage.py migrate` on dev before syncing.
@@ -59,7 +59,7 @@ Reactivation plan step 1. This stops further join dates being overwritten.
 **Production**
 
 7. Merge to `main` and push. Render builds and migrates.
-8. Smoke test production. Open a member page. Open the edit page for a member without a reactivation date: no Last Reactivated field. Download Reports → Database Backup.
+8. Smoke test production. Open a member page. Open the edit page for a member without a reactivation date: no Last Reactivated field. Download Reports → Backup to JSON and Reports → CSV Backup.
 9. Production backup from the updated `main` checkout. This is the first backup with the new column.
 10. `uv run python manage.py sync_prod_to_dev`. Confirm the sync runs and dev members have the column, empty for now.
 11. Update `DATABASE_SYNC_GUIDE.md` with the deploy, migrate, then sync order (reactivation plan step 2).

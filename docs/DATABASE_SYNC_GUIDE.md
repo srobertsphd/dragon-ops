@@ -183,6 +183,22 @@ rm production_backup.sql
 
 ---
 
+## When a Release Adds a Migration
+
+`sync_prod_to_dev` and `backup_database --db-type prod` run `dumpdata` from your local code against production. If your checkout has a migration that production does not have yet, both fail with "column does not exist".
+
+**Order:**
+
+1. **Before the deploy:** take the production backup from `main` while it still matches production, or download Reports → Backup to JSON, which runs the deployed code.
+2. **Deploy:** merge to `main` and push. Render runs `migrate` during the build.
+3. **Migrate dev:** `uv run python manage.py migrate`. `flush` clears data but does not change table structure, so dev must be migrated first.
+4. **Sync:** `uv run python manage.py sync_prod_to_dev`.
+5. **Back up again:** `uv run python manage.py backup_database --db-type prod` from the updated `main`. This is the first backup with the new schema.
+
+Older backups still restore after a migration: `bulk_restore` reads new fields with `.get()`, so missing keys load as empty.
+
+---
+
 ## Periodic Updates: Recommended Workflow
 
 ### Option 1: Manual Sync (Recommended for now)
