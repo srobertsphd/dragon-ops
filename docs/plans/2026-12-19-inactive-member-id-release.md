@@ -1,7 +1,7 @@
 # Plan: Release member IDs when a member is inactive
 
 **Date:** December 19, 2026  
-**Status:** Code deployed (`fc35367`). Held IDs 125, 183, and 350 released in production. Jose Perez cleanup still open.  
+**Status:** Code deployed (`fc35367`). Held IDs 125, 183, and 350 released in production. Jose Perez cleanup done. Complete.  
 **Priority:** High
 
 ## Goal
@@ -155,4 +155,4 @@ Do not run the production update until that step is approved.
 - [x] Code: related create/edit hardening
 - [x] Data: dry-run release of currently held inactive IDs
 - [x] Data: apply release on production
-- [ ] Data: Jose Perez duplicate / payment cleanup
+- [x] Data: Jose Perez duplicate / payment cleanup

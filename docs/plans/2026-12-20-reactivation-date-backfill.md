@@ -139,11 +139,14 @@ The badge's Since date stays `date_joined`, so a returning member's badge shows 
 
 No change. It keeps only members who joined in the range.
 
-**Open: search "recent" filter**
+**Decided: search "recent" filter**
 
-| Place | After the fix, without a change | Question | Recommendation |
-|---|---|---|---|
-| Search "recent" filter (`views/search.py` lines 44–48) | Returning members drop out | Also match `date_reactivated`? | Yes |
+The 30, 180, and 365 day filters include members who joined **or** were reactivated in that period.
+
+| File | Change |
+|---|---|
+| `views/search.py` (lines 44–48) | Match `date_joined` or `date_reactivated` on or after the cutoff. Order newest first by `Coalesce("date_reactivated", "date_joined")`. Edit Member already rejects a reactivation date before the join date, so this puts each member at their latest date. |
+| `templates/members/search.html` (line 152) | After "Joined: <date>", show " • Reactivated: <date>" when set, so a member joined in 2010 is not a mystery in a 30-day list |
 
 ## Files
 
@@ -162,7 +165,7 @@ No change. It keeps only members who joined in the range.
 | `members/management/commands/backfill_reactivation_dates.py` | One-time command with `--revert` | ~60 |
 | `docs/DATABASE_SYNC_GUIDE.md` | Deploy, migrate, sync order | ~10 |
 | `members/views/reports.py`, `badges.html`, `landing.html` | Badges include reactivated members, wording | ~8 |
-| `members/views/search.py` | Depends on the search decision | ~3 |
+| `members/views/search.py`, `search.html` | Recent filter includes reactivated members | ~5 |
 | Tests | See below | ~120 |
 
 ### Tests
@@ -174,6 +177,7 @@ No change. It keeps only members who joined in the range.
 - Edit Member: field shown only when set, saves a valid date, rejects a future date or one before `date_joined`, and leaves the date alone when the field is not posted.
 - `bulk_load_from_json` restores `date_reactivated`, and loads an older backup without the key.
 - Badges: a member who joined in the range and a member reactivated in the range are both included. A member who did neither is excluded. A reactivated member's badge shows their original join date as Since. A member who both joined and was reactivated in the range appears once.
+- Search recent filter: a member who joined in the period and a member reactivated in the period are both listed, once each, newest first. A member who did neither is not listed.
 - CSV backup includes the column.
 - Backfill: dry run writes nothing, apply updates, a mismatched row is skipped, revert undoes apply.
 
@@ -181,12 +185,11 @@ No change. It keeps only members who joined in the range.
 
 The full order across dev and production, with backups and syncs, is in `2026-12-20-rollout-order.md`.
 
-1. Release A: field, migration, both reactivation paths, the Add Payment block, `bulk_restore.py`, `csv_backup.py`, the member detail row, the Edit Member field, and the admin changes, with tests. This stops join dates being overwritten.
+1. Release A: field, migration, both reactivation paths, the Add Payment block, `bulk_restore.py`, `csv_backup.py`, the member detail row, the Edit Member field, the admin changes, badges including reactivated members, and the search recent filter including reactivated members, with tests. This stops join dates being overwritten. Badges and search ship in the same release, so members reactivated after this deploy still show up in both.
 2. Update `DATABASE_SYNC_GUIDE.md` with the order above.
 3. Build the backfill CSV locally from backups and the import files. Review it by hand.
-4. Release B: the backfill command. Test it on dev, then run it on production. Confirm that no imported member has `date_joined` on or after December 6, 2025 unless they were created later.
-5. Release C: badges include reactivated members. Search, once decided.
-6. Board report v2: see that plan's "Reactivation date" section.
+4. Release B: the backfill command. Test it on dev, then run it on production. Confirm that no member created on the import day, December 6, 2025, has `date_joined` on or after that date.
+5. Board report v2: see that plan's "Reactivation date" section.
 
 ## Out of scope
 

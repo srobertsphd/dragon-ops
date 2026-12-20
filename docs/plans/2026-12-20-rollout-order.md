@@ -5,7 +5,7 @@
 
 Covers, in order:
 
-1. `2026-12-19-inactive-member-id-release.md`: code deployed (`fc35367`), held IDs released. Only the Jose Perez cleanup is left.
+1. `2026-12-19-inactive-member-id-release.md`: complete. Code deployed (`fc35367`), held IDs released, Jose Perez cleanup done.
 2. `2026-12-20-reactivation-date-backfill.md`
 3. `2026-12-20-board-summary-report-v2.md`
 
@@ -34,9 +34,7 @@ Covers, in order:
 
 ## Phase 1 — Member ID cleanup (December 19 plan)
 
-Done: 125, 183, and 350 are released in production.
-
-Still open: the Jose Perez duplicate and missing payment. This is a separate decision, done by hand, and does not block later phases.
+Complete. Nothing to do.
 
 ## Phase 2 — Release A: reactivation date field and paths
 
@@ -46,7 +44,7 @@ Reactivation plan step 1. This stops further join dates being overwritten.
 
 1. `git checkout -b reactivation-date main`.
 2. Production backup now, while the checkout still matches production. After the migration exists locally, local backups of production fail until the deploy.
-3. Code: field, migration `0006_member_date_reactivated`, Reactivate form keeps `date_joined`, admin Mark active calls `reactivate()`, Add Payment refuses inactive members, `bulk_restore.py`, `csv_backup.py`, member detail row, Edit Member field, admin fieldset, tests.
+3. Code: field, migration `0006_member_date_reactivated`, Reactivate form keeps `date_joined`, admin Mark active calls `reactivate()`, Add Payment refuses inactive members, `bulk_restore.py`, `csv_backup.py`, member detail row, Edit Member field, admin fieldset, badges include reactivated members, search recent filter includes reactivated members, tests.
 4. `uv run python manage.py migrate` on dev. Run `uv run pytest`.
 5. Check by hand on dev:
    - Reactivate an inactive member. Date Joined stays the same and Last Reactivated shows today.
@@ -54,6 +52,8 @@ Reactivation plan step 1. This stops further join dates being overwritten.
    - Open `/payments/add/?member=<inactive uuid>`. It is refused.
    - Use admin Mark active on an inactive member. They get a member ID and a reactivation date.
    - Download the CSV backup ZIP. `members.csv` has `date_reactivated`.
+   - Print Badges for a range covering today. The member reactivated above is listed, with their original join date as Since.
+   - Search with the 30-day filter. The member reactivated above is listed, showing both Joined and Reactivated.
 6. Restore check on dev: `uv run python manage.py restore_dev_from_backup` with the newest pre-migration production backup. It loads without the new key.
 
 **Production**
@@ -78,7 +78,7 @@ Reactivation plan steps 3 and 4. The command runs locally, so it does not need t
 3. `uv run python manage.py sync_prod_to_dev` so dev matches production today.
 4. `uv run python manage.py backfill_reactivation_dates`, a dry run. Expect 53 to update, 0 skipped, 0 not found, unless staff edited one since.
 5. Run it with `--apply`. Verify on dev:
-   - No imported member has `date_joined` on or after December 6, 2025.
+   - No member created on the import day, December 6, 2025, has `date_joined` on or after that date.
    - The milestone export shows the restored anniversary month and year for a few of the 53.
 6. Run `--revert --apply` on dev and check the dates are back as they were. Then `--apply` again.
 
@@ -91,15 +91,7 @@ Reactivation plan steps 3 and 4. The command runs locally, so it does not need t
 11. Tell staff that anniversary dates for 53 returning members now show their original join date.
 12. Keep `data/reactivation_backfill.csv` and the before and after backups. The CSV is what `--revert` uses.
 
-## Phase 4 — Release C: badges and search
-
-Reactivation plan step 5.
-
-1. On a branch: badges include members who joined or were reactivated in the range, with updated wording. Search "recent" also matches `date_reactivated`, if approved. Add tests.
-2. Dev check, merge, push, production smoke test.
-3. No data change, so no backup is required beyond the routine one.
-
-## Phase 5 — Board report v2
+## Phase 4 — Board report v2
 
 **Can start any time:** step 1, the month picker. It does not use join or reactivation dates. It can ship before Phase 2 or alongside any phase.
 
@@ -124,5 +116,4 @@ Reactivation plan step 5.
 | 1 | Done | Done | — | — |
 | 2 | Yes, with migration | Schema only | Before, from `main`, and after | Yes |
 | 3 | Optional, merge for the record | 53 members' dates | Before and after | Yes |
-| 4 | Yes | No | Routine | No |
-| 5 | Yes, month picker first | Maybe payment expiration backfill | Before any data change | Yes |
+| 4 | Yes, month picker first | Maybe payment expiration backfill | Before any data change | Yes |
