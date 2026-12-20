@@ -49,7 +49,7 @@ So a returning member either looks brand new or looks like they never left, and 
 
 - `Member.date_reactivated = models.DateField(null=True, blank=True)`
 - Migration `members/migrations/0006_member_date_reactivated.py`.
-- Leave `Member.reactivate()` alone. It is not called anywhere.
+- `Member.reactivate()` sets `date_reactivated` to today. It already restores the preferred member ID or assigns the next free one. Today nothing calls it. The admin action below will.
 
 ### 2. Reactivation paths
 
@@ -59,7 +59,7 @@ After this change, a member can be reactivated only through the Reactivate Membe
 |---|---|
 | Reactivate Member form, line 283 | Fill Date Joined with the member's existing `date_joined` |
 | Reactivate Member form, line 814 | Keep `date_joined` from the form instead of today. Set `date_reactivated` to today. |
-| Admin "Mark selected members as active" | Add `date_reactivated=date.today()` to the `update()` call |
+| Admin "Mark selected members as active" | Replace `queryset.update(...)` with a loop that calls `member.reactivate()` for inactive members only, and skips active and deceased members. Since the December 19 member ID fix, inactive members have no `member_id`, so the current `update()` leaves an active member with no ID. |
 | Add Payment (`views/payments.py`, form step line 50 and confirm step line 137) | Refuse inactive members the same way deceased members are refused, with the message "Inactive members must be reactivated first." and a redirect to the member page, where Reactivate Member is shown |
 
 `PaymentService.process_payment` keeps its inactive-to-active code. The Reactivate form calls it after saving the member as active (lines 823–824), so that code no longer runs from the app. It does not set `date_reactivated`.
@@ -106,6 +106,7 @@ The backup and import files are only on the local machine. `data/` and `backups/
    - Skips the row and reports it if the current `date_joined` no longer equals the CSV's `date_reactivated`, meaning someone changed it since.
    - Otherwise sets `date_reactivated`, then restores `date_joined`.
    - Prints counts: updated, skipped, not found.
+   - `--revert --apply` undoes it from the same CSV: for rows where `date_joined` equals `original_date_joined`, set `date_joined` back to `date_reactivated` and clear `date_reactivated`. There is no supported way to restore a production backup (`restore_dev_from_backup` refuses production), so this is the rollback.
 3. Back up production, run a dry run against production, review the output, then run with `--apply`.
 
 ### 6. Reports and exports
@@ -119,31 +120,49 @@ These use `date_joined` and need **no code change**. After the backfill they sho
 
 The current board summary (`board_summary.py`) does not use `date_joined`.
 
-These treat `date_joined` as "recently added". They include returning members today only because the join date was overwritten. Each needs a decision before step 6:
+These treat `date_joined` as "recently added". They include returning members today only because the join date was overwritten.
+
+**Decided: badges**
+
+Badges include members who **joined** in the date range **and** members **reactivated** in the date range.
+
+| File | Change |
+|---|---|
+| `views/reports.py` `_members_for_badges` (lines 585–591) | Match `date_joined` in range **or** `date_reactivated` in range, still active with a member ID. Order by last name, then first name. |
+| `views/reports.py` (lines 621 and 630) | "No new members in that date range." becomes "No new or reactivated members in that date range." |
+| `templates/members/reports/badges.html` (line 18) | "Name badges for active members who joined or were reactivated in the selected range." |
+| `templates/members/reports/landing.html` (line 89) | "Print name badges for new and reactivated members on Avery L4787 sheets (80 × 50 mm, 10 per sheet)." |
+
+The badge's Since date stays `date_joined`, so a returning member's badge shows their original join date.
+
+**Decided: new member export**
+
+No change. It keeps only members who joined in the range.
+
+**Open: search "recent" filter**
 
 | Place | After the fix, without a change | Question | Recommendation |
 |---|---|---|---|
 | Search "recent" filter (`views/search.py` lines 44–48) | Returning members drop out | Also match `date_reactivated`? | Yes |
-| Badges (`views/reports.py` lines 585–591) | Returning members get no badge | Should returning members get badges? If yes, also match `date_reactivated`. Since shows the original join date. | Ask the club |
-| New member export (`views/reports.py` lines 264–268) | Returning members drop out | Keep only true new members? | Yes, no change |
 
 ## Files
 
 | File | Change | Estimated lines |
 |---|---|---|
-| `members/models.py` | New field | ~1 |
+| `members/models.py` | New field, `reactivate()` sets it | ~2 |
 | `members/migrations/0006_member_date_reactivated.py` | Generated | ~15 |
 | `members/views/members.py` | Reactivation keeps `date_joined` and sets `date_reactivated`. Edit view reads the field. | ~10 |
 | `members/services.py` | `update_member` handles the field | ~8 |
 | `members/views/payments.py` | Refuse inactive members on Add Payment | ~4 |
-| `members/admin.py` | Bulk action and fieldset | ~2 |
+| `members/admin.py` | Mark active calls `reactivate()`, fieldset | ~6 |
 | `members/templates/members/member_detail.html` | Last Reactivated row | ~5 |
 | `members/templates/members/edit_member.html` | Last Reactivated field | ~8 |
 | `members/bulk_restore.py` | Restore the field | ~1 |
 | `members/reports/csv_backup.py` | Schema column and row value | ~2 |
-| `members/management/commands/backfill_reactivation_dates.py` | One-time command | ~50 |
+| `members/management/commands/backfill_reactivation_dates.py` | One-time command with `--revert` | ~60 |
 | `docs/DATABASE_SYNC_GUIDE.md` | Deploy, migrate, sync order | ~10 |
-| `views/search.py`, badges | Depends on the decisions above | ~5 |
+| `members/views/reports.py`, `badges.html`, `landing.html` | Badges include reactivated members, wording | ~8 |
+| `members/views/search.py` | Depends on the search decision | ~3 |
 | Tests | See below | ~120 |
 
 ### Tests
@@ -151,21 +170,23 @@ These treat `date_joined` as "recently added". They include returning members to
 - Update `tests/test_views.py` line 811, which asserts `date_joined == date.today()` after reactivation. It should assert the original date is kept and `date_reactivated` is today.
 - Add Payment refuses an inactive member at both the form step and the confirm step, and creates no payment.
 - Existing inactive-member payment tests are unaffected: `tests/test_payment_service.py` calls `process_payment` directly, and `tests/test_views.py` and `tests/test_duplicate_payment_warnings.py` use the Reactivate Member flow.
-- Admin bulk action sets `date_reactivated`.
+- Admin "Mark selected members as active" reactivates inactive members with a member ID and `date_reactivated`, and skips active and deceased members.
 - Edit Member: field shown only when set, saves a valid date, rejects a future date or one before `date_joined`, and leaves the date alone when the field is not posted.
 - `bulk_load_from_json` restores `date_reactivated`, and loads an older backup without the key.
+- Badges: a member who joined in the range and a member reactivated in the range are both included. A member who did neither is excluded. A reactivated member's badge shows their original join date as Since. A member who both joined and was reactivated in the range appears once.
 - CSV backup includes the column.
-- Backfill: dry run writes nothing, apply updates, a mismatched row is skipped.
+- Backfill: dry run writes nothing, apply updates, a mismatched row is skipped, revert undoes apply.
 
 ## Steps
 
-1. Field, migration, both reactivation paths, the Add Payment block, `bulk_restore.py`, and `csv_backup.py`, with tests. Deploy this first so no more join dates are overwritten and syncs keep the new field.
-2. Migrate dev. Update `DATABASE_SYNC_GUIDE.md` with the order above.
-3. Member detail row, Edit Member field, and admin fieldset, with tests.
-4. Build the backfill CSV locally from backups and the import files. Review it by hand.
-5. Write and test the backfill command. Back up production, run a dry run, run with `--apply`, then confirm that no imported member has `date_joined` on or after December 6, 2025 unless they were created later.
-6. Decide on search and badges, then update them.
-7. Board report v2: see that plan's "Reactivation date" section.
+The full order across dev and production, with backups and syncs, is in `2026-12-20-rollout-order.md`.
+
+1. Release A: field, migration, both reactivation paths, the Add Payment block, `bulk_restore.py`, `csv_backup.py`, the member detail row, the Edit Member field, and the admin changes, with tests. This stops join dates being overwritten.
+2. Update `DATABASE_SYNC_GUIDE.md` with the order above.
+3. Build the backfill CSV locally from backups and the import files. Review it by hand.
+4. Release B: the backfill command. Test it on dev, then run it on production. Confirm that no imported member has `date_joined` on or after December 6, 2025 unless they were created later.
+5. Release C: badges include reactivated members. Search, once decided.
+6. Board report v2: see that plan's "Reactivation date" section.
 
 ## Out of scope
 

@@ -1,7 +1,7 @@
 # Plan: Release member IDs when a member is inactive
 
 **Date:** December 19, 2026  
-**Status:** Code complete locally — waiting for commit, deploy, and production data approval  
+**Status:** Code deployed (`fc35367`). Held IDs 125, 183, and 350 released in production. Jose Perez cleanup still open.  
 **Priority:** High
 
 ## Goal
@@ -153,6 +153,6 @@ Do not run the production update until that step is approved.
 - [x] Code: release `member_id` whenever status is not active
 - [x] Code: treat any stored `member_id` as taken
 - [x] Code: related create/edit hardening
-- [ ] Data: dry-run release of currently held inactive IDs
-- [ ] Data: apply release on production
+- [x] Data: dry-run release of currently held inactive IDs
+- [x] Data: apply release on production
 - [ ] Data: Jose Perez duplicate / payment cleanup
