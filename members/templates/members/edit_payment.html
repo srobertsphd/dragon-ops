@@ -94,6 +94,7 @@
                         <div class="mb-3">
                             <label for="payment_date" class="form-label">Payment Date</label>
                             <input type="date" class="form-control" id="payment_date" name="payment_date"
+                                   min="{{ earliest_payment_date|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"
                                    value="{{ form_date|default:payment.date|date:'Y-m-d' }}" required>
                         </div>
                         <div class="mb-3">

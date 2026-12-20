@@ -8,10 +8,11 @@ from django.core.paginator import Paginator
 from django.core.validators import EmailValidator, ValidationError
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from ..models import STATE_CHOICES, Member, MemberType, Payment, PaymentMethod
 from ..services import MemberService, PaymentService
-from ..utils import ensure_end_of_month
+from ..utils import earliest_new_payment_date, ensure_end_of_month, payment_date_error
 
 
 @staff_member_required
@@ -626,6 +627,7 @@ def add_member_view(request):
                     "payment_methods": payment_methods,
                     "suggested_amount": suggested_amount,
                     "today": date.today(),
+                    "earliest_payment_date": earliest_new_payment_date(),
                     "reactivate_member": reactivate_member,
                 }
                 return render(request, "members/add_member.html", context)
@@ -661,6 +663,11 @@ def add_member_view(request):
                 # Parse and validate
                 amount = Decimal(amount)
                 payment_date_obj = datetime.strptime(payment_date, "%Y-%m-%d").date()
+                date_error = payment_date_error(
+                    payment_date_obj, earliest_new_payment_date()
+                )
+                if date_error:
+                    raise ValueError(date_error)
                 payment_method = get_object_or_404(PaymentMethod, pk=payment_method_id)
 
                 # Check for override expiration (from month/year dropdowns via JavaScript)
@@ -744,7 +751,7 @@ def add_member_view(request):
             ) as e:
                 messages.error(request, f"Invalid payment data: {e}")
                 # Redirect back to payment form
-                return redirect("members:add_member?step=payment")
+                return redirect(f"{reverse('members:add_member')}?step=payment")
         else:
             messages.error(request, "Invalid request.")
             return redirect("members:add_member")

@@ -6,15 +6,20 @@ Tests all view functions to ensure they work correctly.
 Note: These tests validate views work correctly regardless of file organization.
 """
 
-import pytest
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
-from django.test import Client
-from django.contrib.auth import get_user_model
 
-from members.models import Member, Payment, PaymentMethod, MemberType
+import pytest
+from django.contrib.auth import get_user_model
+from django.test import Client
+
+from members.models import Member, MemberType, Payment, PaymentMethod
+from members.utils import add_months_to_date
 
 User = get_user_model()
+
+# Payment entry only accepts dates within the last year
+RECENT_PAYMENT_DATE = (date.today() - timedelta(days=30)).isoformat()
 
 
 @pytest.mark.integration
@@ -34,21 +39,16 @@ class TestViewIntegration:
 
     def test_urls_exist(self):
         """Test that all URLs are configured"""
-        try:
-            from django.urls import resolve
+        from django.urls import resolve
 
-            # Test that URLs resolve
-            assert resolve("/").view_name == "members:landing"
-            assert resolve("/search/").view_name == "members:search"
-            assert resolve("/add/").view_name == "members:add_member"
-            assert resolve("/payments/add/").view_name == "members:add_payment"
-            assert (
-                resolve("/reports/current-members/").view_name
-                == "members:current_members_report"
-            )
-        except Exception:
-            # If URL resolution fails, that's okay for now
-            pass
+        assert resolve("/").view_name == "members:landing"
+        assert resolve("/search/").view_name == "members:search"
+        assert resolve("/add/").view_name == "members:add_member"
+        assert resolve("/payments/add/").view_name == "members:add_payment"
+        assert (
+            resolve("/reports/current-members/").view_name
+            == "members:current_members_report"
+        )
 
 
 @pytest.mark.django_db
@@ -115,7 +115,7 @@ class TestPaymentViewWithOverride:
         form_data = {
             "member_uuid": str(member.member_uuid),
             "amount": "30.00",
-            "payment_date": "2025-04-15",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "TEST-OVERRIDE-001",
         }
@@ -131,7 +131,7 @@ class TestPaymentViewWithOverride:
         confirm_data = {
             "member_uuid": str(member.member_uuid),
             "amount": "30.00",
-            "payment_date": "2025-04-15",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "TEST-OVERRIDE-001",
             "override_expiration": override_expiration.isoformat(),
@@ -171,7 +171,7 @@ class TestPaymentViewWithOverride:
         data = {
             "member_uuid": str(member.member_uuid),
             "amount": "30.00",
-            "payment_date": "2025-04-15",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "TEST-CONFIRM-001",
             "override_expiration": override_date.isoformat(),
@@ -187,7 +187,7 @@ class TestPaymentViewWithOverride:
         data = {
             "member_uuid": str(member.member_uuid),
             "amount": "30.00",
-            "payment_date": "2025-04-15",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "TEST-DEFAULT-001",
             "override_expiration": "",
@@ -203,7 +203,7 @@ class TestPaymentViewWithOverride:
         data = {
             "member_uuid": str(member.member_uuid),
             "amount": "30.00",
-            "payment_date": "2025-04-15",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "TEST-SESSION-001",
             "override_expiration": override_date.isoformat(),
@@ -220,7 +220,7 @@ class TestPaymentViewWithOverride:
         data = {
             "member_uuid": str(member.member_uuid),
             "amount": "30.00",
-            "payment_date": "2025-04-15",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "TEST-BACK-001",
             "override_expiration": override_date.isoformat(),
@@ -306,7 +306,7 @@ class TestNewMemberCreationWithPayment:
         # Step 3: Submit payment form (payment step POST)
         payment_form_data = {
             "amount": "60.00",  # 2 months
-            "payment_date": "2025-11-29",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "NEW-MEMBER-001",
             "override_expiration": "",  # Use calculated expiration
@@ -340,9 +340,10 @@ class TestNewMemberCreationWithPayment:
         assert payment.amount == Decimal("60.00")
         assert payment.member == member
 
-        # Verify member expiration was set correctly (end of January 2026 - end of Nov + 2 months)
         member.refresh_from_db()
-        assert member.expiration_date == date(2026, 1, 31)
+        assert member.expiration_date == add_months_to_date(
+            date.fromisoformat(RECENT_PAYMENT_DATE), 2
+        )
 
     def test_new_member_creation_with_override_expiration(
         self, client, member_type, payment_method
@@ -372,7 +373,7 @@ class TestNewMemberCreationWithPayment:
         override_expiration = date(2026, 6, 30)
         payment_form_data = {
             "amount": "30.00",
-            "payment_date": "2025-11-29",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "OVERRIDE-001",
             "override_expiration": override_expiration.isoformat(),
@@ -778,7 +779,7 @@ class TestMemberReactivation:
         # Step 3: Submit payment
         payment_data = {
             "amount": "30.00",
-            "payment_date": "2025-11-30",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "REACT-001",
         }
@@ -852,7 +853,7 @@ class TestMemberReactivation:
 
         payment_data = {
             "amount": "30.00",
-            "payment_date": "2025-11-30",
+            "payment_date": RECENT_PAYMENT_DATE,
             "payment_method": str(payment_method.pk),
             "receipt_number": "NEW-001",
         }

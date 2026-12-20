@@ -10,11 +10,12 @@ Tests the edit_payment_view:
 - Edge cases (deceased member, nonexistent payment)
 """
 
-import pytest
 from datetime import date, timedelta
 from decimal import Decimal
-from django.test import Client
+
+import pytest
 from django.contrib.auth.models import User
+from django.test import Client
 
 from members.models import Member, MemberType, Payment, PaymentMethod
 
@@ -114,7 +115,9 @@ class TestEditPaymentView:
         assert "20.00" in content
         assert "596477" in content
 
-    def test_get_shows_payment_list(self, staff_client, member, payment, payment_method_cash):
+    def test_get_shows_payment_list(
+        self, staff_client, member, payment, payment_method_cash
+    ):
         Payment.objects.create(
             member=member,
             payment_method=payment_method_cash,
@@ -134,75 +137,106 @@ class TestEditPaymentView:
     # --- POST successful edit ---
 
     def test_post_updates_date(self, staff_client, payment, payment_method_cash):
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-02-15",
-            "amount": "20.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-02-15",
+                "amount": "20.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         payment.refresh_from_db()
         assert payment.date == date(2026, 2, 15)
 
     def test_post_updates_amount(self, staff_client, payment, payment_method_cash):
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "40.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "40.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         payment.refresh_from_db()
         assert payment.amount == Decimal("40.00")
 
-    def test_post_updates_payment_method(self, staff_client, payment, payment_method_check):
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "20.00",
-            "payment_method": str(payment_method_check.pk),
-            "receipt_number": "596477",
-        })
+    def test_post_updates_payment_method(
+        self, staff_client, payment, payment_method_check
+    ):
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "20.00",
+                "payment_method": str(payment_method_check.pk),
+                "receipt_number": "596477",
+            },
+        )
         payment.refresh_from_db()
         assert payment.payment_method == payment_method_check
 
-    def test_post_updates_receipt_number(self, staff_client, payment, payment_method_cash):
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "20.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "NEW-123",
-        })
+    def test_post_updates_receipt_number(
+        self, staff_client, payment, payment_method_cash
+    ):
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "20.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "NEW-123",
+            },
+        )
         payment.refresh_from_db()
         assert payment.receipt_number == "NEW-123"
 
-    def test_post_redirects_to_member_detail(self, staff_client, payment, member, payment_method_cash):
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "20.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+    def test_post_redirects_to_member_detail(
+        self, staff_client, payment, member, payment_method_cash
+    ):
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "20.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         assert response.status_code == 302
         assert str(member.member_uuid) in response.url
 
-    def test_post_shows_success_message(self, staff_client, payment, payment_method_cash):
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "20.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+    def test_post_shows_success_message(
+        self, staff_client, payment, payment_method_cash
+    ):
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "20.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         detail_response = staff_client.get(response.url)
         assert "Payment updated" in detail_response.content.decode()
 
     # --- POST does NOT affect expiration ---
 
-    def test_post_does_not_change_member_expiration(self, staff_client, payment, member, payment_method_cash):
+    def test_post_does_not_change_member_expiration(
+        self, staff_client, payment, member, payment_method_cash
+    ):
         original_expiration = member.expiration_date
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "60.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "60.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         member.refresh_from_db()
         assert member.expiration_date == original_expiration
 
@@ -210,13 +244,16 @@ class TestEditPaymentView:
         self, staff_client, payment, member, payment_method_cash
     ):
         original_member_exp = member.expiration_date
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "60.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-            "new_expiration_date": "2026-06-30",
-        })
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "60.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+                "new_expiration_date": "2026-06-30",
+            },
+        )
         payment.refresh_from_db()
         member.refresh_from_db()
         assert payment.new_expiration_date == date(2026, 6, 30)
@@ -226,69 +263,97 @@ class TestEditPaymentView:
 
     def test_post_rejects_future_date(self, staff_client, payment, payment_method_cash):
         future = (date.today() + timedelta(days=1)).isoformat()
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": future,
-            "amount": "20.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": future,
+                "amount": "20.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         assert response.status_code == 200
-        assert "future" in response.content.decode()
+        assert "Check the year" in response.content.decode()
 
-    def test_post_rejects_empty_receipt(self, staff_client, payment, payment_method_cash):
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "20.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "",
-        })
+    def test_post_rejects_empty_receipt(
+        self, staff_client, payment, payment_method_cash
+    ):
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "20.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "",
+            },
+        )
         assert response.status_code == 200
         assert "Receipt number is required" in response.content.decode()
 
-    def test_post_rejects_invalid_amount(self, staff_client, payment, payment_method_cash):
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "abc",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+    def test_post_rejects_invalid_amount(
+        self, staff_client, payment, payment_method_cash
+    ):
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "abc",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         assert response.status_code == 200
         assert "Invalid payment amount" in response.content.decode()
 
-    def test_post_rejects_negative_amount(self, staff_client, payment, payment_method_cash):
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "-5.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "596477",
-        })
+    def test_post_rejects_negative_amount(
+        self, staff_client, payment, payment_method_cash
+    ):
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "-5.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "596477",
+            },
+        )
         assert response.status_code == 200
         assert "greater than zero" in response.content.decode()
 
     def test_post_rejects_invalid_payment_method(self, staff_client, payment):
-        response = staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "20.00",
-            "payment_method": "99999",
-            "receipt_number": "596477",
-        })
+        response = staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "20.00",
+                "payment_method": "99999",
+                "receipt_number": "596477",
+            },
+        )
         assert response.status_code == 200
         assert "Invalid payment method" in response.content.decode()
 
     # --- Edge cases ---
 
-    def test_cannot_edit_payment_for_deceased_member(self, staff_client, member, payment):
+    def test_cannot_edit_payment_for_deceased_member(
+        self, staff_client, member, payment
+    ):
         member.status = "deceased"
         member.save()
         response = staff_client.get(self._url(payment.pk))
         assert response.status_code == 302
 
-    def test_edit_preserves_member_fk(self, staff_client, payment, member, payment_method_cash):
-        staff_client.post(self._url(payment.pk), {
-            "payment_date": "2026-03-01",
-            "amount": "40.00",
-            "payment_method": str(payment_method_cash.pk),
-            "receipt_number": "CHANGED",
-        })
+    def test_edit_preserves_member_fk(
+        self, staff_client, payment, member, payment_method_cash
+    ):
+        staff_client.post(
+            self._url(payment.pk),
+            {
+                "payment_date": "2026-03-01",
+                "amount": "40.00",
+                "payment_method": str(payment_method_cash.pk),
+                "receipt_number": "CHANGED",
+            },
+        )
         payment.refresh_from_db()
         assert payment.member == member

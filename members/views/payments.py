@@ -1,12 +1,19 @@
-from django.shortcuts import render, get_object_or_404, redirect
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from datetime import datetime, date
-from decimal import Decimal, InvalidOperation
+from django.db import DatabaseError
+from django.shortcuts import get_object_or_404, redirect, render
 
 from ..models import Member, Payment, PaymentMethod
 from ..services import PaymentService
-from ..utils import ensure_end_of_month
+from ..utils import (
+    EDIT_PAYMENT_EARLIEST,
+    earliest_new_payment_date,
+    ensure_end_of_month,
+    payment_date_error,
+)
 
 
 def _back_from_payment(member_uuid=None):
@@ -67,9 +74,24 @@ def add_payment_view(request):
         mt = member.member_type
         if mt and mt.six_month_charge is not None:
             duration_options = [
-                {"key": "monthly", "label": "Monthly", "charge_months": 1, "duration_months": 1},
-                {"key": "6month", "label": "6 Months", "charge_months": mt.six_month_charge, "duration_months": mt.six_month_duration},
-                {"key": "yearly", "label": "Year + 1 Bonus Month", "charge_months": mt.yearly_charge, "duration_months": mt.yearly_duration},
+                {
+                    "key": "monthly",
+                    "label": "Monthly",
+                    "charge_months": 1,
+                    "duration_months": 1,
+                },
+                {
+                    "key": "6month",
+                    "label": "6 Months",
+                    "charge_months": mt.six_month_charge,
+                    "duration_months": mt.six_month_duration,
+                },
+                {
+                    "key": "yearly",
+                    "label": "Year + 1 Bonus Month",
+                    "charge_months": mt.yearly_charge,
+                    "duration_months": mt.yearly_duration,
+                },
             ]
 
         saved = {}
@@ -85,6 +107,7 @@ def add_payment_view(request):
             "suggested_amount": suggested_amount,
             "duration_options": duration_options,
             "today": date.today(),
+            "earliest_payment_date": earliest_new_payment_date(),
             "saved_amount": saved.get("amount"),
             "saved_payment_date": saved.get("payment_date"),
             "saved_payment_method_id": saved.get("payment_method_id"),
@@ -117,8 +140,11 @@ def add_payment_view(request):
                 override_expiration = request.POST.get("override_expiration")
 
                 payment_date = datetime.strptime(payment_date, "%Y-%m-%d").date()
-                if payment_date > date.today():
-                    raise ValueError("Payment date cannot be in the future")
+                date_error = payment_date_error(
+                    payment_date, earliest_new_payment_date()
+                )
+                if date_error:
+                    raise ValueError(date_error)
                 payment_method = get_object_or_404(PaymentMethod, pk=payment_method_id)
 
                 # Validate receipt number is provided
@@ -245,7 +271,12 @@ def add_payment_view(request):
                 messages.success(request, success_msg)
                 return redirect("members:member_detail", member_uuid=member.member_uuid)
 
-            except Exception as e:
+            except (
+                ValueError,
+                KeyError,
+                PaymentMethod.DoesNotExist,
+                DatabaseError,
+            ) as e:
                 messages.error(request, f"Error processing payment: {e}")
                 return _back_from_payment(payment_data.get("member_uuid"))
         else:
@@ -263,7 +294,9 @@ def add_payment_view(request):
 def edit_payment_view(request, payment_id):
     """Edit an existing payment's date, amount, payment method, and receipt number."""
     payment = get_object_or_404(
-        Payment.objects.select_related("member", "payment_method", "member__member_type"),
+        Payment.objects.select_related(
+            "member", "payment_method", "member__member_type"
+        ),
         pk=payment_id,
     )
     member = payment.member
@@ -287,8 +320,9 @@ def edit_payment_view(request, payment_id):
         # Validate date
         try:
             parsed_date = datetime.strptime(payment_date, "%Y-%m-%d").date()
-            if parsed_date > date.today():
-                errors.append("Payment date cannot be in the future.")
+            date_error = payment_date_error(parsed_date, EDIT_PAYMENT_EARLIEST)
+            if date_error:
+                errors.append(date_error)
         except (ValueError, TypeError):
             errors.append("Invalid payment date.")
             parsed_date = None
@@ -329,6 +363,8 @@ def edit_payment_view(request, payment_id):
                 "member": member,
                 "payment_methods": payment_methods,
                 "member_payments": member_payments,
+                "today": date.today(),
+                "earliest_payment_date": EDIT_PAYMENT_EARLIEST,
                 "errors": errors,
                 "form_date": payment_date,
                 "form_amount": amount,
@@ -343,7 +379,16 @@ def edit_payment_view(request, payment_id):
         payment.payment_method = method
         payment.receipt_number = receipt_number
         payment.new_expiration_date = parsed_new_expiration
-        payment.save(update_fields=["date", "amount", "payment_method", "receipt_number", "new_expiration_date", "updated_at"])
+        payment.save(
+            update_fields=[
+                "date",
+                "amount",
+                "payment_method",
+                "receipt_number",
+                "new_expiration_date",
+                "updated_at",
+            ]
+        )
 
         messages.success(
             request,
@@ -356,5 +401,7 @@ def edit_payment_view(request, payment_id):
         "member": member,
         "payment_methods": payment_methods,
         "member_payments": member_payments,
+        "today": date.today(),
+        "earliest_payment_date": EDIT_PAYMENT_EARLIEST,
     }
     return render(request, "members/edit_payment.html", context)

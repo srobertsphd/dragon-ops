@@ -51,7 +51,13 @@
                     </h1>
                 </div>
                 <div class="card-body">
-                    
+                    {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>{{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+
                     {% if step == 'life_member' %}
                         <div class="text-center py-5">
                             <div class="mb-4">
@@ -209,6 +215,7 @@
                                                class="form-control" 
                                                id="payment_date" 
                                                name="payment_date" 
+                                               min="{{ earliest_payment_date|date:'Y-m-d' }}"
                                                max="{{ today|date:'Y-m-d' }}"
                                                value="{% if saved_payment_date %}{{ saved_payment_date }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" 
                                                required>
