@@ -237,7 +237,7 @@ class TestBadgesView:
         )
         assert response.status_code == 200
         assert response["Content-Type"].startswith("text/html")
-        assert b"No new members in that date range." in response.content
+        assert b"No new or reactivated members in that date range." in response.content
         assert b"Generate PDF" not in response.content
 
     def test_generate_returns_a_pdf(self, client, member_type):
