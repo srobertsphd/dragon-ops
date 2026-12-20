@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.shortcuts import render
 
 from ..models import Member, Payment
@@ -43,9 +44,9 @@ def search_view(request):
     # Handle recent filter (mutually exclusive with browse and query)
     if recent_filter and recent_filter in ("30", "180", "365"):
         cutoff_date = date.today() - timedelta(days=int(recent_filter))
-        members = base_queryset.filter(date_joined__gte=cutoff_date).order_by(
-            "-date_joined"
-        )
+        members = base_queryset.filter(
+            Q(date_joined__gte=cutoff_date) | Q(date_reactivated__gte=cutoff_date)
+        ).order_by(Coalesce("date_reactivated", "date_joined").desc())
 
     # Handle alphabet browsing
     elif browse_range:

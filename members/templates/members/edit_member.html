@@ -106,6 +106,12 @@
                                         <label for="date_joined" class="form-label">Date Joined *</label>
                                         <input type="date" class="form-control" id="date_joined" name="date_joined" value="{% if member_data.date_joined %}{{ member_data.date_joined }}{% else %}{{ member.date_joined|date:'Y-m-d' }}{% endif %}" max="{{ today|date:'Y-m-d' }}" required>
                                     </div>
+                                    {% if member.date_reactivated %}
+                                    <div class="mb-3">
+                                        <label for="date_reactivated" class="form-label">Last Reactivated *</label>
+                                        <input type="date" class="form-control" id="date_reactivated" name="date_reactivated" value="{% if member_data.date_reactivated %}{{ member_data.date_reactivated }}{% else %}{{ member.date_reactivated|date:'Y-m-d' }}{% endif %}" max="{{ today|date:'Y-m-d' }}" required>
+                                    </div>
+                                    {% endif %}
                                 </div>
                             </div>
                             

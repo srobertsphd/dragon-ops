@@ -163,6 +163,12 @@
                                     <td>Date Joined</td>
                                     <td>{{ member.date_joined|date:"F j, Y" }}</td>
                                 </tr>
+                                {% if member.date_reactivated %}
+                                <tr>
+                                    <td>Last Reactivated</td>
+                                    <td>{{ member.date_reactivated|date:"F j, Y" }}</td>
+                                </tr>
+                                {% endif %}
                                 {% if member.milestone_date %}
                                 <tr>
                                     <td>Milestone Date</td>

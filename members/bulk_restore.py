@@ -21,7 +21,11 @@ from members.models import Member, MemberType, Payment, PaymentMethod
 def _parse_date(val):
     if not val:
         return None
-    return date.fromisoformat(val) if len(val) == 10 else datetime.fromisoformat(val).date()
+    return (
+        date.fromisoformat(val)
+        if len(val) == 10
+        else datetime.fromisoformat(val).date()
+    )
 
 
 def _parse_datetime(val):
@@ -37,6 +41,7 @@ def bulk_load_from_json(filepath, log=None):
         filepath: Path to the JSON fixture file.
         log: Callable for status messages (e.g. self.stdout.write). Optional.
     """
+
     def out(msg):
         if log:
             log(msg)
@@ -93,27 +98,30 @@ def bulk_load_from_json(filepath, log=None):
     objs = []
     for item in by_model["members.member"]:
         f = item["fields"]
-        objs.append(Member(
-            member_uuid=uuid.UUID(item["pk"]),
-            member_id=f["member_id"],
-            preferred_member_id=f.get("preferred_member_id"),
-            first_name=f["first_name"],
-            last_name=f["last_name"],
-            email=f.get("email", ""),
-            member_type_id=f["member_type"],
-            status=f["status"],
-            expiration_date=_parse_date(f.get("expiration_date")),
-            milestone_date=_parse_date(f.get("milestone_date")),
-            date_joined=_parse_date(f.get("date_joined")),
-            date_inactivated=_parse_date(f.get("date_inactivated")),
-            home_address=f.get("home_address", ""),
-            home_city=f.get("home_city", ""),
-            home_state=f.get("home_state", ""),
-            home_zip=f.get("home_zip", ""),
-            home_phone=f.get("home_phone", ""),
-            created_at=_parse_datetime(f.get("created_at")),
-            updated_at=_parse_datetime(f.get("updated_at")),
-        ))
+        objs.append(
+            Member(
+                member_uuid=uuid.UUID(item["pk"]),
+                member_id=f["member_id"],
+                preferred_member_id=f.get("preferred_member_id"),
+                first_name=f["first_name"],
+                last_name=f["last_name"],
+                email=f.get("email", ""),
+                member_type_id=f["member_type"],
+                status=f["status"],
+                expiration_date=_parse_date(f.get("expiration_date")),
+                milestone_date=_parse_date(f.get("milestone_date")),
+                date_joined=_parse_date(f.get("date_joined")),
+                date_inactivated=_parse_date(f.get("date_inactivated")),
+                date_reactivated=_parse_date(f.get("date_reactivated")),
+                home_address=f.get("home_address", ""),
+                home_city=f.get("home_city", ""),
+                home_state=f.get("home_state", ""),
+                home_zip=f.get("home_zip", ""),
+                home_phone=f.get("home_phone", ""),
+                created_at=_parse_datetime(f.get("created_at")),
+                updated_at=_parse_datetime(f.get("updated_at")),
+            )
+        )
     if objs:
         Member.objects.bulk_create(objs, batch_size=200)
         out(f"  Members: {len(objs)}")
@@ -122,17 +130,19 @@ def bulk_load_from_json(filepath, log=None):
     objs = []
     for item in by_model["members.payment"]:
         f = item["fields"]
-        objs.append(Payment(
-            id=item["pk"],
-            member_id=uuid.UUID(f["member"]),
-            payment_method_id=f["payment_method"],
-            amount=Decimal(str(f["amount"])),
-            date=_parse_date(f["date"]),
-            receipt_number=f.get("receipt_number", ""),
-            new_expiration_date=_parse_date(f.get("new_expiration_date")),
-            created_at=_parse_datetime(f.get("created_at")),
-            updated_at=_parse_datetime(f.get("updated_at")),
-        ))
+        objs.append(
+            Payment(
+                id=item["pk"],
+                member_id=uuid.UUID(f["member"]),
+                payment_method_id=f["payment_method"],
+                amount=Decimal(str(f["amount"])),
+                date=_parse_date(f["date"]),
+                receipt_number=f.get("receipt_number", ""),
+                new_expiration_date=_parse_date(f.get("new_expiration_date")),
+                created_at=_parse_datetime(f.get("created_at")),
+                updated_at=_parse_datetime(f.get("updated_at")),
+            )
+        )
     if objs:
         Payment.objects.bulk_create(objs, batch_size=200)
         out(f"  Payments: {len(objs)}")

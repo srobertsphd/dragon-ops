@@ -11,7 +11,6 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from members.models import Member, MemberType
-
 from members.reports.badges import (
     NAME_FONT,
     NAME_SIZE,
@@ -148,7 +147,9 @@ class TestBadgesView:
     def test_preview_includes_only_new_active_members(self, client, member_type):
         today = date.today()
         self._member(member_type, "Jose", "Martinez", today, member_id=226)
-        self._member(member_type, "Old", "Timer", today - timedelta(days=31), member_id=100)
+        self._member(
+            member_type, "Old", "Timer", today - timedelta(days=31), member_id=100
+        )
         self._member(
             member_type, "Ina", "Active", today, member_id=101, status="inactive"
         )
@@ -183,7 +184,7 @@ class TestBadgesView:
         assert b"Jose M." in pdf.content
         assert b"Martinez" not in pdf.content
 
-    def test_preview_orders_by_join_date_then_name(self, client, member_type):
+    def test_preview_orders_by_last_then_first_name(self, client, member_type):
         self._member(member_type, "Zoe", "Young", date(2026, 1, 2), member_id=3)
         self._member(member_type, "Ann", "Young", date(2026, 1, 1), member_id=1)
         self._member(member_type, "Bea", "Adams", date(2026, 1, 2), member_id=2)
@@ -197,8 +198,8 @@ class TestBadgesView:
             },
         )
         assert [b["name"] for b in response.context["badges"]] == [
-            "Ann Y.",
             "Bea A.",
+            "Ann Y.",
             "Zoe Y.",
         ]
 
