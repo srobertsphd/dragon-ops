@@ -5,6 +5,26 @@ These functions handle date manipulation for membership expiration dates.
 """
 
 import calendar
+from datetime import date, timedelta
+
+PAYMENT_DATE_WINDOW_DAYS = 365
+# Oldest imported payments are lifetime memberships from 1962
+EDIT_PAYMENT_EARLIEST = date(1950, 1, 1)
+
+
+def earliest_new_payment_date():
+    """Earliest date allowed when entering a new payment."""
+    return date.today() - timedelta(days=PAYMENT_DATE_WINDOW_DAYS)
+
+
+def payment_date_error(value, earliest):
+    """Return an error message if value is outside earliest..today, else None."""
+    if earliest <= value <= date.today():
+        return None
+    return (
+        f"Payment date must be between {earliest.strftime('%B %-d, %Y')} "
+        "and today. Check the year."
+    )
 
 
 def ensure_end_of_month(date_obj):

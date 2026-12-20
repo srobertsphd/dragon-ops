@@ -473,6 +473,8 @@
                                                class="form-control" 
                                                id="payment_date" 
                                                name="payment_date" 
+                                               min="{{ earliest_payment_date|date:'Y-m-d' }}"
+                                               max="{{ today|date:'Y-m-d' }}"
                                                value="{{ today|date:'Y-m-d' }}" 
                                                required>
                                     </div>
