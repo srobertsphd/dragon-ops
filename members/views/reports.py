@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
@@ -7,6 +8,7 @@ from django.db.models import Prefetch, Q
 from django.db.models.functions import ExtractDay
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from ..models import Member, Payment
 from ..reports.badges import badge_content, generate_badges_pdf
@@ -673,29 +675,45 @@ def _board_summary_pdf_response(start, end, today, inline=False):
     return response
 
 
+def _board_periods(today):
+    end = today.replace(day=1) - timedelta(days=1)
+    start = end.replace(day=1)
+    periods = {}
+    for key, label in (
+        ("1", "Previous month"),
+        ("2", "Previous 2 months"),
+        ("3", "Previous 3 months"),
+    ):
+        periods[key] = (label, start, end)
+        start = (start - timedelta(days=1)).replace(day=1)
+    periods["ytd"] = ("Year to date", today.replace(month=1, day=1), today)
+    return periods
+
+
 @staff_member_required
 def board_summary_view(request):
-    """Preview and download a one-page board summary for a date range."""
-    today = date.today()
-    start_date = today - timedelta(days=30)
-    end_date = today
-    summary = None
+    """Preview the previous calendar month by default, using San Jose dates."""
+    today = timezone.localdate(timezone=ZoneInfo("America/Los_Angeles"))
+    periods = _board_periods(today)
+    inline = request.method == "GET" and request.GET.get("format") == "pdf"
+    period = (
+        request.POST.get("period", "custom")
+        if request.method == "POST" or inline
+        else "1"
+    )
+    error = None
+    if period in periods:
+        _, start_date, end_date = periods[period]
+    else:
+        period = "custom"
+        start_date, end_date, error = _posted_date_range(
+            request.GET if inline else request.POST, today
+        )
 
-    if request.method == "GET" and request.GET.get("format") == "pdf":
-        start_date, end_date, error = _posted_date_range(request.GET, today)
-        if error:
-            messages.error(request, error)
-        else:
-            return _board_summary_pdf_response(start_date, end_date, today, inline=True)
-
-    elif request.method == "POST":
-        start_date, end_date, error = _posted_date_range(request.POST, today)
-        if error:
-            messages.error(request, error)
-        else:
-            if request.POST.get("action") == "generate":
-                return _board_summary_pdf_response(start_date, end_date, today)
-            summary = board_summary_data(start_date, end_date, today)
+    if error:
+        messages.error(request, error)
+    elif inline or request.POST.get("action") == "generate":
+        return _board_summary_pdf_response(start_date, end_date, today, inline=inline)
 
     return render(
         request,
@@ -704,7 +722,9 @@ def board_summary_view(request):
             "today": today,
             "start_date": start_date,
             "end_date": end_date,
-            "summary": summary,
+            "periods": periods,
+            "period": period,
+            "show_preview": not error,
         },
     )
 

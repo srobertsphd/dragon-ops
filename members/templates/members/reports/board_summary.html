@@ -15,7 +15,7 @@
                 </div>
                 <div class="card-body">
                     <p class="text-muted mb-4">
-                        One-page summary of current members and dues received in the selected range.
+                        One-page summary of active members, dues received, and membership health.
                         The PDF is US Letter, portrait, and is the same file that prints.
                     </p>
 
@@ -28,10 +28,27 @@
                         {% endfor %}
                     {% endif %}
 
-                    <form method="post">
+                    <form method="post" id="period-form">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="preview">
-                        <div class="row justify-content-center">
+                        <fieldset class="mb-3">
+                            <legend class="h5">Reporting period</legend>
+                            {% for key, option in periods.items %}
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="period" id="period-{{ key }}" value="{{ key }}" {% if period == key %}checked{% endif %}>
+                                <label class="form-check-label" for="period-{{ key }}">
+                                    {{ option.0 }}
+                                    <span class="text-muted ms-1">{{ option.1|date:"M j, Y" }} – {{ option.2|date:"M j, Y" }}</span>
+                                </label>
+                            </div>
+                            {% endfor %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="period" id="period-custom" value="custom" {% if period == "custom" %}checked{% endif %}>
+                                <label class="form-check-label" for="period-custom">Custom date range</label>
+                            </div>
+                        </fieldset>
+                        <fieldset id="custom-dates" {% if period != "custom" %}hidden disabled{% endif %}>
+                        <div class="row">
                             <div class="col-md-5">
                                 <div class="mb-3">
                                     <label for="start_date" class="form-label">Start Date *</label>
@@ -46,6 +63,7 @@
                             </div>
                         </div>
 
+                        </fieldset>
                         <div class="row mt-2">
                             <div class="col-12 d-flex justify-content-between">
                                 <a href="{% url 'members:reports_landing' %}" class="btn btn-outline-secondary">
@@ -54,13 +72,14 @@
                                 </a>
                                 <button type="submit" class="btn btn-dark">
                                     <i class="bi bi-search me-2"></i>
-                                    Preview
+                                    Preview Report
                                 </button>
                             </div>
                         </div>
                     </form>
 
-                    {% if summary %}
+                    {% if show_preview %}
+                    <div id="report-preview">
                     <hr class="my-4">
                     <iframe
                         class="board-summary-preview"
@@ -76,10 +95,11 @@
                         <div class="d-flex justify-content-end">
                             <button type="submit" class="btn btn-dark">
                                 <i class="bi bi-file-earmark-pdf me-2"></i>
-                                Generate PDF
+                                Download PDF
                             </button>
                         </div>
                     </form>
+                    </div>
                     {% endif %}
                 </div>
             </div>
@@ -97,4 +117,18 @@
     background: #fff;
 }
 </style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const periodForm = document.getElementById('period-form');
+    const customDates = document.getElementById('custom-dates');
+    periodForm.addEventListener('input', () => {
+        const custom = periodForm.elements.period.value === 'custom';
+        customDates.disabled = !custom;
+        customDates.hidden = !custom;
+        const preview = document.getElementById('report-preview');
+        if (preview) preview.hidden = true;
+    });
+</script>
 {% endblock %}
