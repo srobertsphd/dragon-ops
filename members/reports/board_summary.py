@@ -240,6 +240,15 @@ def _draw_dues(c, summary):
 
 def _draw_health(c, summary, y):
     _text(c, LEFT, y, "Membership Health", 13, NAVY, bold=True)
+    _text(
+        c,
+        RIGHT,
+        y,
+        f"As of {_long_date(summary['report_date'])}",
+        10,
+        MUTED,
+        right=True,
+    )
     c.setStrokeColor(TRACK)
     c.line(LEFT, y - 10, RIGHT, y - 10)
     gap = 40

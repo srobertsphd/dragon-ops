@@ -1,6 +1,7 @@
 import re
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import User
@@ -68,6 +69,7 @@ class TestBoardSummaryPdf:
         assert b"Board Summary Report" in pdf
         assert b"Active members" in pdf
         assert b"Membership Health" in pdf
+        assert b"As of October 3, 2026" in pdf
         assert b"Dues status" in pdf
         assert b"90.1%" in pdf
         assert b"61+ days" in pdf
@@ -262,15 +264,39 @@ class TestBoardSummaryView:
         assert b"/reports/board-summary/" in response.content
         assert b"btn-dark" in response.content
 
-    def test_defaults_are_last_30_days_through_today(self, client):
-        today = date.today()
+    @patch("members.views.reports.timezone.localdate", return_value=date(2027, 1, 7))
+    def test_previous_month_previews_on_open(self, localdate, client):
         response = client.get("/reports/board-summary/")
         assert response.status_code == 200
-        assert response.context["end_date"] == today
-        assert response.context["start_date"] == today - timedelta(days=30)
-        assert response.context["summary"] is None
-        assert b"Generate PDF" not in response.content
-        assert b'type="date"' in response.content
+        assert response.context["start_date"] == date(2026, 12, 1)
+        assert response.context["end_date"] == date(2026, 12, 31)
+        assert (
+            b"format=pdf&amp;start_date=2026-12-01&amp;end_date=2026-12-31"
+            in response.content
+        )
+        assert b"Download PDF" in response.content
+        assert b'id="custom-dates" hidden disabled' in response.content
+
+    @pytest.mark.parametrize(
+        "period, start, end",
+        [
+            ("1", "2024-02-01", "2024-02-29"),
+            ("2", "2024-01-01", "2024-02-29"),
+            ("3", "2023-12-01", "2024-02-29"),
+            ("ytd", "2024-01-01", "2024-03-07"),
+        ],
+    )
+    def test_calendar_periods(self, client, period, start, end):
+        with patch(
+            "members.views.reports.timezone.localdate", return_value=date(2024, 3, 7)
+        ):
+            response = client.post(
+                "/reports/board-summary/", {"action": "preview", "period": period}
+            )
+        assert response.context["period"] == period
+        assert f"start_date={start}&amp;end_date={end}".encode() in response.content
+        assert f'name="start_date" value="{start}"'.encode() in response.content
+        assert f'name="end_date" value="{end}"'.encode() in response.content
 
     def test_end_date_before_start_is_rejected(self, client):
         response = client.post(
@@ -278,7 +304,7 @@ class TestBoardSummaryView:
             {"action": "preview", "start_date": "2026-05-02", "end_date": "2026-05-01"},
         )
         assert response.status_code == 200
-        assert response.context["summary"] is None
+        assert not response.context["show_preview"]
         assert b"End date must be on or after the start date." in response.content
 
     def test_end_date_after_today_is_rejected(self, client):
@@ -292,7 +318,7 @@ class TestBoardSummaryView:
             },
         )
         assert response.status_code == 200
-        assert response.context["summary"] is None
+        assert not response.context["show_preview"]
         assert b"End date cannot be after today." in response.content
 
     def test_preview_and_pdf_for_a_range_with_no_payments(self, client):
@@ -305,9 +331,11 @@ class TestBoardSummaryView:
             },
         )
         assert response.status_code == 200
-        assert response.context["summary"] is not None
+        assert response.context["show_preview"]
+        assert response.context["period"] == "custom"
+        assert b'id="custom-dates" hidden' not in response.content
         assert b"board-summary-preview" in response.content
-        assert b"Generate PDF" in response.content
+        assert b"Download PDF" in response.content
 
         pdf = client.get(
             "/reports/board-summary/",
