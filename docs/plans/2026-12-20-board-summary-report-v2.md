@@ -1,7 +1,7 @@
 # Plan: Board Summary Report v2 (month ranges, membership health, charts)
 
 **Date:** December 20, 2026  
-**Status:** Planned — no code written  
+**Status:** Revised — use current member fields; no payment-expiration history  
 **Priority:** Medium
 
 ## Goal
@@ -17,11 +17,12 @@ The report shows **counts and amounts only, never member names**. Alano clubs se
 | Question | Decision |
 |---|---|
 | Current, incomplete month | Not listed. A note under the pickers explains why. |
-| Delinquency measured as of | The report **end date**, rebuilt from payment history |
+| Membership figures | As of the **report date**, using `status` and `Member.expiration_date` |
+| Dues figures | Payments dated in the selected months |
 | Length | Two pages |
-| Extra statistics | Membership change chart, dues by payment method, tenure, plus renewal rate, monthly dues chart, expected renewals in the next 60 days |
-| Deferred | Prepaid dues covering future months, missing contact info counts, comparison with last year |
-| Depends on | The reactivation date plan (`2026-12-20-reactivation-date-backfill.md`). See "Reactivation date" below. |
+| Extra statistics | Dues by payment method, monthly dues chart, new members, reactivated members, behind on dues, expected renewals in the next 60 days, tenure |
+| Deferred | Historical membership as of a past date, renewal rate, lapsed count, membership-change chart, prepaid dues, missing contact info, comparison with last year |
+| Depends on | Existing member and payment fields only. The reactivation date work is complete. No `new_expiration_date` backfill. |
 
 ## Part 1 — Month picker
 
@@ -58,23 +59,20 @@ New helpers in `members/views/reports.py`:
 
 ## Part 2 — Statistics
 
-### Being a member on a given date
+### Current members
 
-`status` and `date_inactivated` are not reliable history. Reactivating a member clears `date_inactivated`, and the December 19 plan found admin paths that set a member inactive without filling it in. The report derives membership from payment history instead.
+A current member is `status="active"`. Membership health uses `Member.expiration_date`, the same date the rest of the app already uses.
 
-- **Expiration as of D:** the latest `Payment.new_expiration_date` among the member's payments dated on or before D.
-- **Members as of D:** members who joined on or before D, are not deceased, and whose expiration as of D is no more than 90 days before D. This matches the 90-day deactivation rule.
-
-All counts below use these two definitions. Payments without `new_expiration_date` depend on the `backfill_payment_expiration` command having filled them in. Before building, run a count in production of payments where this field is still empty.
+`Payment.new_expiration_date` is not used. Many historical payments do not have it, and the regular expiration date is enough for a report of the club as it stands now.
 
 ### Page 1 — At a Glance
 
 | Item | Definition |
 |---|---|
-| Tile: Members | Members as of the end date |
+| Tile: Members | Current members on the report date |
 | Tile: Dues received | Sum of payments in the range |
 | Tile: New members | `date_joined` in the range |
-| Tile: Renewal rate | Of members whose expiration as of the start date falls inside the range, the percent with a later payment by the end date plus 90 days, capped at the report date |
+| Tile: Reactivated | Current members whose `date_reactivated` is in the range |
 | Chart: Monthly dues | One vertical bar per month in the range. A range of one month shows a single bar and its total. |
 | Dues by membership type | Existing rows. The grey header bar becomes a progress bar sized to that type's share of total dues. A footnote says types are each member's current type. |
 | Dues by payment method | Count and amount for each `PaymentMethod`, with progress bars |
@@ -83,20 +81,18 @@ All counts below use these two definitions. Payments without `new_expiration_dat
 
 | Item | Definition |
 |---|---|
-| Membership change chart | Members at the start date, plus new members, plus returning members, minus lapsed members, gives members at the end date. Bars: grey start, green new, light green returning, red lapsed, grey end. |
-| Lapsed | Members on the start date who are no longer members on the end date |
-| Returning | Members on the end date who were not members on the start date and joined before the range |
-| Behind on dues | As of the end date, among members: current, 1–30 days, 31–60 days, 61–90 days past expiration. One stacked bar colored from green to red, with counts beneath. |
-| Expected renewals | Members whose expiration as of the end date falls within the 60 days after the end date, and the dues at their membership type's rate |
-| Tenure | Members as of the end date, grouped by years since `date_joined`: under 1, 1–2, 3–5, 6–10, over 10. Horizontal progress bars. |
+| Behind on dues | Among current members, as of the report date: current, 1–30 days, 31–60 days, 61–90 days past `expiration_date`. One stacked bar colored from green to red, with counts beneath. |
+| Expected renewals | Current members whose `expiration_date` falls within the 60 days after the report date, and the dues at their membership type's rate |
+| Tenure | Current members, grouped by years since `date_joined`: under 1, 1–2, 3–5, 6–10, over 10. Horizontal progress bars. |
 
-The membership change chart must balance. A test checks start plus new plus returning minus lapsed equals end.
+A footnote on page 2 says membership figures are as of the report date. Dues figures cover the selected months.
 
 ### Reactivation date
 
-- **Run the reactivation backfill before trusting any numbers from step 2 on.** Until it runs, 53 members have their reactivation date stored as `date_joined`. They are left out of "members as of D" for earlier dates, counted as New instead of Returning, and given the wrong tenure.
+The reactivation backfill is complete. `date_joined` is the original join date. `date_reactivated` holds the most recent return.
+
 - **New members** use `date_joined` only.
-- **Returning** stays defined by payment history, as above. `date_reactivated` holds only the most recent return, so it cannot count every return in a multi-year range. A test checks that every member with `date_reactivated` in the range who is a member on the end date and joined before the range is counted as Returning.
+- **Reactivated** counts current members whose `date_reactivated` falls in the selected months. It records the most recent return only.
 
 ## Files
 
@@ -106,7 +102,7 @@ The membership change chart must balance. A test checks start plus new plus retu
 | `members/templates/members/reports/board_summary.html` | Month dropdowns, note, "Report covers..." line, optional script | ~40 changed |
 | `members/reports/board_summary.py` | New data functions, two-page layout, charts and progress bars | ~250 |
 | `members/templates/members/reports/landing.html` | Card description | ~1 |
-| `tests/test_board_summary.py` | Data definitions, balancing check, PDF has two pages | ~150 |
+| `tests/test_board_summary.py` | Data definitions, PDF has two pages | ~150 |
 | `tests/test_reports_views.py` | Month validation, current month rejected, bypass through GET and hidden fields | ~60 |
 
 If `board_summary.py` grows past roughly 400 lines, split it into `board_summary_data.py` (queries) and `board_summary.py` (drawing).
@@ -114,14 +110,14 @@ If `board_summary.py` grows past roughly 400 lines, split it into `board_summary
 ## Steps
 
 1. **Month picker.** Helpers, view, template, and view tests. Release this on its own.
-2. **Correct the members count.** Requires the reactivation backfill to have run in production. Add the expiration-as-of-date helper and report members as of the end date instead of today. Add tests.
-3. **Page 2 data.** New members, lapsed, returning, behind on dues, tenure, expected renewals, with tests.
-4. **Page 1 additions.** Dues by payment method, renewal rate, monthly dues.
-5. **Drawing.** Summary tiles, progress bars, monthly dues chart, membership change chart, delinquency stacked bar, page 2 layout.
-6. **Check by hand.** Generate the report for November 2026, all of 2026, and one 36-month range against a copy of production data. Check the totals against the Recent Payments report.
+2. **Page 1 data.** Current members, dues, new members, reactivated members, dues by type, dues by payment method, monthly dues. Add tests.
+3. **Page 2 data.** Behind on dues, expected renewals, tenure, with tests.
+4. **Drawing.** Summary tiles, progress bars, monthly dues chart, delinquency stacked bar, page 2 layout.
+5. **Check by hand.** Generate the report for November 2026, all of 2026, and one 36-month range against a copy of production data. Check dues totals against the Recent Payments report, and the members count against the current members list.
 
 ## Deferred ideas
 
+- Members as of a past date, renewal rate, lapsed members, and a membership-change chart. These need a status or expiration history the app does not keep.
 - Prepaid dues: money received in the range that pays for months after the end date.
 - Active members missing email or phone.
 - Comparison with the same months last year, shown as tile arrows and lighter chart bars.
