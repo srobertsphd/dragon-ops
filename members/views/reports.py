@@ -675,7 +675,7 @@ def _board_summary_pdf_response(start, end, today, inline=False):
 
 @staff_member_required
 def board_summary_view(request):
-    """Preview and download a one-page board summary for a date range."""
+    """Preview and download a two-page board summary for a date range."""
     today = date.today()
     start_date = today - timedelta(days=30)
     end_date = today

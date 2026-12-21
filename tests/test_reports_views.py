@@ -5,11 +5,12 @@ Tests the reports view:
 - deactivate_expired_members_report_view()
 """
 
-import pytest
 from datetime import date, timedelta
 from decimal import Decimal
-from django.test import Client
+
+import pytest
 from django.contrib.auth.models import User
+from django.test import Client
 
 from members.models import Member, MemberType, Payment, PaymentMethod
 

@@ -23,14 +23,31 @@ def _media_box(pdf):
 def _summary(**overrides):
     data = {
         "report_date": date(2026, 10, 3),
-        "start": date(2026, 9, 3),
-        "end": date(2026, 10, 3),
+        "start": date(2026, 9, 1),
+        "end": date(2026, 9, 30),
         "current_members": 333,
+        "new_members": 4,
+        "reactivated": 2,
         "rows": [
             {"name": "Regular", "members": 12, "amount": Decimal("240.00")},
             {"name": "Fixed/Income", "members": 8, "amount": Decimal("160.50")},
             {"name": "Life", "members": 0, "amount": Decimal("0.00")},
         ],
+        "behind": [
+            {"name": "Current", "count": 300},
+            {"name": "1–30 days", "count": 20},
+            {"name": "31–60 days", "count": 8},
+            {"name": "61+ days", "count": 5},
+        ],
+        "tenure": [
+            {"name": "Under 1 year", "count": 20},
+            {"name": "1–2 years", "count": 40},
+            {"name": "3–5 years", "count": 80},
+            {"name": "6–10 years", "count": 90},
+            {"name": "Over 10 years", "count": 103},
+        ],
+        "expected_count": 18,
+        "expected_dues": Decimal("360.00"),
         "total_members": 20,
         "total_amount": Decimal("400.50"),
     }
@@ -51,15 +68,23 @@ class TestBoardSummaryPdf:
     def test_pdf_includes_heading_types_and_amounts(self):
         pdf = generate_board_summary_pdf(_summary())
         assert b"Board Summary Report" in pdf
+        assert b"Active members" in pdf
+        assert b"Membership Health" in pdf
+        assert b"Dues status" in pdf
+        assert b"90.1%" in pdf
+        assert b"61+ days" in pdf
+        assert b"Membership tenure" in pdf
         assert b"October 3, 2026" in pdf
-        assert b"September 3, 2026 through October 3, 2026" in pdf
-        assert b"REGULAR" in pdf
-        assert b"FIXED/INCOME" in pdf
-        assert b"LIFE" in pdf
-        assert b"TOTAL" in pdf
+        assert b"September 1, 2026 through September 30, 2026" in pdf
+        assert b"Regular" in pdf
+        assert b"Fixed/Income" in pdf
         assert b"$240.00" in pdf
         assert b"$160.50" in pdf
         assert b"$400.50" in pdf
+        assert b"Upcoming renewals" in pdf
+        assert b"$360.00" in pdf
+        assert b"Monthly dues" not in pdf
+        assert b"Dues by payment method" not in pdf
 
     def test_many_types_stay_on_one_page(self):
         rows = [
@@ -74,6 +99,8 @@ class TestBoardSummaryPdf:
             )
         )
         assert _page_count(pdf) == 1
+        assert all(row["name"].encode() in pdf for row in rows)
+        assert b"$120.00" in pdf
 
 
 @pytest.mark.django_db
@@ -83,22 +110,32 @@ class TestBoardSummaryData:
     def payment_method(self, db):
         return PaymentMethod.objects.create(payment_method="Board Cash")
 
-    def _type(self, name):
+    def _type(self, name, dues="20.00"):
         return MemberType.objects.create(
             member_type=name,
-            member_dues=Decimal("20.00"),
+            member_dues=Decimal(dues),
             num_months=1,
         )
 
-    def _member(self, member_type, first, member_id, status="active"):
+    def _member(
+        self,
+        member_type,
+        first,
+        member_id,
+        status="active",
+        expiration=date(2026, 12, 31),
+        joined=date(2020, 1, 1),
+        reactivated=None,
+    ):
         return Member.objects.create(
             member_id=member_id,
             first_name=first,
             last_name="Board",
             member_type=member_type,
             status=status,
-            expiration_date=date(2026, 12, 31),
-            date_joined=date(2020, 1, 1),
+            expiration_date=expiration,
+            date_joined=joined,
+            date_reactivated=reactivated,
         )
 
     def _pay(self, member, method, amount, paid_on):
@@ -139,7 +176,60 @@ class TestBoardSummaryData:
         assert by_name["ZZ Board Life"]["members"] == 0
         assert by_name["ZZ Board Life"]["amount"] == Decimal("0.00")
         assert data["current_members"] == active_before + 3
+        assert data["total_amount"] >= Decimal("75.00")
         assert data["report_date"] == date(2026, 10, 3)
+
+    def test_new_reactivated_behind_tenure_and_renewals(self, payment_method):
+        regular = self._type("ZZ Board Health", dues="30.00")
+        today = date(2026, 10, 3)
+        start = date(2026, 9, 1)
+        end = date(2026, 9, 30)
+        self._member(
+            regular,
+            "New",
+            9201,
+            joined=date(2026, 9, 10),
+            expiration=date(2026, 10, 31),
+        )
+        self._member(
+            regular,
+            "Back",
+            9202,
+            joined=date(2018, 1, 1),
+            reactivated=date(2026, 9, 12),
+            expiration=date(2026, 9, 20),
+        )
+        self._member(
+            regular,
+            "Late",
+            9203,
+            joined=date(2014, 10, 3),
+            expiration=date(2026, 8, 15),
+        )
+        self._member(
+            regular,
+            "Old",
+            9204,
+            status="inactive",
+            joined=date(2026, 9, 2),
+            reactivated=date(2026, 9, 3),
+            expiration=date(2026, 6, 30),
+        )
+
+        self._member(regular, "Overdue", 9205, expiration=today - timedelta(days=100))
+        data = board_summary_data(start, end, today)
+        behind = {row["name"]: row["count"] for row in data["behind"]}
+        tenure = {row["name"]: row["count"] for row in data["tenure"]}
+
+        assert data["new_members"] >= 1
+        assert data["reactivated"] >= 1
+        assert behind["1–30 days"] >= 1
+        assert behind["31–60 days"] >= 1
+        assert behind["61+ days"] >= 1
+        assert tenure["Under 1 year"] >= 1
+        assert tenure["6–10 years"] >= 1
+        assert data["expected_count"] >= 1
+        assert data["expected_dues"] >= Decimal("30.00")
 
 
 @pytest.mark.django_db
@@ -147,7 +237,9 @@ class TestBoardSummaryData:
 class TestBoardSummaryView:
     @pytest.fixture
     def client(self, db):
-        User.objects.create_user(username="boardadmin", password="testpass", is_staff=True)
+        User.objects.create_user(
+            username="boardadmin", password="testpass", is_staff=True
+        )
         client = Client()
         client.login(username="boardadmin", password="testpass")
         return client
@@ -171,6 +263,7 @@ class TestBoardSummaryView:
         assert response.context["start_date"] == today - timedelta(days=30)
         assert response.context["summary"] is None
         assert b"Generate PDF" not in response.content
+        assert b'type="date"' in response.content
 
     def test_end_date_before_start_is_rejected(self, client):
         response = client.post(
@@ -233,3 +326,4 @@ class TestBoardSummaryView:
         assert download["Content-Type"] == "application/pdf"
         assert "attachment;" in download["Content-Disposition"]
         assert b"Board Summary Report" in download.content
+        assert _page_count(download.content) == 1
