@@ -46,8 +46,6 @@ def _summary(**overrides):
             {"name": "6–10 years", "count": 90},
             {"name": "Over 10 years", "count": 103},
         ],
-        "expected_count": 18,
-        "expected_dues": Decimal("360.00"),
         "total_members": 20,
         "total_amount": Decimal("400.50"),
     }
@@ -81,10 +79,21 @@ class TestBoardSummaryPdf:
         assert b"$240.00" in pdf
         assert b"$160.50" in pdf
         assert b"$400.50" in pdf
-        assert b"Upcoming renewals" in pdf
-        assert b"$360.00" in pdf
+        assert b"Upcoming renewals" not in pdf
+        assert b"/Subtype /Image" in pdf
+        assert b"Dues current" in pdf
+        assert b"Past due" in pdf and b"(33)" in pdf
+        assert b"31+ days overdue" in pdf and b"(13)" in pdf
         assert b"Monthly dues" not in pdf
         assert b"Dues by payment method" not in pdf
+
+    def test_banner_with_no_active_members(self):
+        summary = _summary(current_members=0)
+        for row in summary["behind"] + summary["tenure"]:
+            row["count"] = 0
+        pdf = generate_board_summary_pdf(summary)
+        assert b"N/A" in pdf
+        assert _page_count(pdf) == 1
 
     def test_many_types_stay_on_one_page(self):
         rows = [
@@ -179,7 +188,7 @@ class TestBoardSummaryData:
         assert data["total_amount"] >= Decimal("75.00")
         assert data["report_date"] == date(2026, 10, 3)
 
-    def test_new_reactivated_behind_tenure_and_renewals(self, payment_method):
+    def test_new_reactivated_behind_and_tenure(self, payment_method):
         regular = self._type("ZZ Board Health", dues="30.00")
         today = date(2026, 10, 3)
         start = date(2026, 9, 1)
@@ -228,8 +237,6 @@ class TestBoardSummaryData:
         assert behind["61+ days"] >= 1
         assert tenure["Under 1 year"] >= 1
         assert tenure["6–10 years"] >= 1
-        assert data["expected_count"] >= 1
-        assert data["expected_dues"] >= Decimal("30.00")
 
 
 @pytest.mark.django_db

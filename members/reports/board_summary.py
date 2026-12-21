@@ -1,17 +1,18 @@
 """One-page board summary of current members, dues, and membership health."""
 
-from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 
 from django.db.models import Count, Sum
-from reportlab.lib.colors import HexColor
+from reportlab.lib.colors import HexColor, white
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
 
 from ..models import Member, MemberType, Payment
 
+LOGO = Path(__file__).resolve().parents[1] / "static/members/images/alano-club-logo.png"
 LEFT = 0.5 * inch
 RIGHT = letter[0] - LEFT
 WIDTH = RIGHT - LEFT
@@ -78,12 +79,9 @@ def board_summary_data(start, end, today):
             }
         )
 
-    current = list(Member.objects.filter(status="active").select_related("member_type"))
+    current = list(Member.objects.filter(status="active"))
     behind = dict.fromkeys(BEHIND_BUCKETS, 0)
     tenure = {name: 0 for name, _low, _high in TENURE_BUCKETS}
-    expected_count = 0
-    expected_dues = Decimal("0.00")
-    horizon = today + timedelta(days=60)
     reactivated = 0
     for member in current:
         if member.date_reactivated and start <= member.date_reactivated <= end:
@@ -102,9 +100,6 @@ def board_summary_data(start, end, today):
             if years >= low and (high is None or years < high):
                 tenure[name] += 1
                 break
-        if today < member.expiration_date <= horizon:
-            expected_count += 1
-            expected_dues += member.member_type.member_dues
 
     return {
         "report_date": today,
@@ -122,8 +117,6 @@ def board_summary_data(start, end, today):
         "tenure": [
             {"name": name, "count": tenure[name]} for name, _l, _h in TENURE_BUCKETS
         ],
-        "expected_count": expected_count,
-        "expected_dues": expected_dues,
         "total_members": sum(row["members"] for row in rows),
         "total_amount": sum((row["amount"] for row in rows), Decimal("0.00")),
     }
@@ -137,7 +130,7 @@ def generate_board_summary_pdf(summary):
     _draw_header(c, summary)
     total_y = _draw_dues(c, summary)
     _draw_health(c, summary, total_y - 38)
-    _draw_renewals(c, summary)
+    _draw_dues_banner(c, summary)
     _text(
         c,
         LEFT,
@@ -220,7 +213,7 @@ def _draw_dues(c, summary):
     top = 548
     c.line(LEFT, top, RIGHT, top)
 
-    # Reserve the lower half for membership health, renewals and notes.
+    # Reserve the lower half for membership health, the banner and notes.
     rows = summary["rows"]
     step = min(33, 198 / max(1, len(rows)))
     size = min(10, step * 0.7)
@@ -283,21 +276,32 @@ def _draw_health(c, summary, y):
         _text(c, RIGHT, baseline, f"{row['count']:,}", bold=True, right=True)
 
 
-def _draw_renewals(c, summary):
-    c.setFillColor(PANEL)
+def _draw_dues_banner(c, summary):
+    c.setFillColor(NAVY)
     c.roundRect(LEFT, 74, WIDTH, 60, 6, fill=1, stroke=0)
-    _text(c, LEFT + 15, 108, "Upcoming renewals", 12, NAVY, bold=True)
-    _text(c, LEFT + 15, 91, "Next 60 days", 10, MUTED)
-    _text(c, LEFT + 262, 108, f"{summary['expected_count']:,}", 16, NAVY, bold=True)
-    _text(c, LEFT + 262, 91, "Members due", 9, MUTED)
-    _text(
-        c,
-        RIGHT - 15,
-        108,
-        _money(summary["expected_dues"]),
-        16,
-        NAVY,
-        right=True,
-        bold=True,
+    c.drawImage(
+        str(LOGO),
+        LEFT + 15,
+        87,
+        width=146,
+        height=34,
+        preserveAspectRatio=True,
+        mask="auto",
     )
-    _text(c, RIGHT - 15, 91, "Expected dues", 9, MUTED, right=True)
+    c.setStrokeColor(BLUE)
+    c.line(LEFT + 178, 87, LEFT + 178, 121)
+
+    counts = {row["name"]: row["count"] for row in summary["behind"]}
+    total = summary["current_members"]
+    metrics = (
+        ("Dues current", f"{counts['Current'] / total:.1%}" if total else "N/A"),
+        ("Past due", f"{total - counts['Current']:,}"),
+        ("31+ days overdue", f"{counts['31–60 days'] + counts['61+ days']:,}"),
+    )
+    for i, (label, value) in enumerate(metrics):
+        x = LEFT + 244 + 116 * i
+        c.setFillColor(white)
+        c.setFont("Helvetica-Bold", 16)
+        c.drawCentredString(x, 107, value)
+        c.setFont("Helvetica", 10)
+        c.drawCentredString(x, 90, label)
