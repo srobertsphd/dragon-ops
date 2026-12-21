@@ -1,12 +1,12 @@
 # Plan: Rollout order for the member ID, reactivation date, and board report v2 plans
 
 **Date:** December 20, 2026  
-**Status:** Planned — no code written
+**Status:** Phases 0–3 complete (December 20, 2026). Phase 4 (board report v2) not started.
 
 Covers, in order:
 
 1. `2026-12-19-inactive-member-id-release.md`: complete. Code deployed (`fc35367`), held IDs released, Jose Perez cleanup done.
-2. `2026-12-20-reactivation-date-backfill.md`
+2. `2026-12-20-reactivation-date-backfill.md`: complete. Release A deployed, 53 join dates restored in production.
 3. `2026-12-20-board-summary-report-v2.md`
 
 ## Ground rules
@@ -38,6 +38,8 @@ Complete. Nothing to do.
 
 ## Phase 2 — Release A: reactivation date field and paths
 
+Complete. Deployed December 20, 2026 (PR #2).
+
 Reactivation plan step 1. This stops further join dates being overwritten.
 
 **Dev**
@@ -65,6 +67,8 @@ Reactivation plan step 1. This stops further join dates being overwritten.
 11. Update `DATABASE_SYNC_GUIDE.md` with the deploy, migrate, then sync order (reactivation plan step 2).
 
 ## Phase 3 — Release B: backfill join and reactivation dates
+
+Complete. Applied in production December 20, 2026: 53 updated, 0 skipped, 0 not found.
 
 Reactivation plan steps 3 and 4. The command runs locally, so it does not need to be deployed before it runs. Merge it so the code is kept.
 

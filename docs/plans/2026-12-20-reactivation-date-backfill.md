@@ -1,7 +1,7 @@
 # Plan: Keep the original join date and record the reactivation date
 
 **Date:** December 20, 2026  
-**Status:** Planned — no code written. Updated December 20, 2026 after a code collision review.  
+**Status:** Complete — December 20, 2026. Release A deployed (PR #2). Release B applied in production: 53 members updated, 0 skipped, 0 not found.
 **Priority:** Medium (blocks accurate "new" and "returning" counts in the board report v2 plan)
 
 ## Goal
