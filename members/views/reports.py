@@ -14,7 +14,7 @@ from ..models import Member, Payment
 from ..reports.badges import badge_content, generate_badges_pdf
 from ..reports.board_summary import board_summary_data, generate_board_summary_pdf
 from ..reports.csv_backup import build_csv_backup_zip, get_export_schema
-from ..reports.excel import generate_expires_two_months_excel
+from ..reports.excel import anniversary_in_range, generate_expires_two_months_excel
 from ..services import MemberService, PaymentService
 
 
@@ -284,35 +284,9 @@ def new_member_export_view(request):
     return render(request, "members/reports/new_member_export.html", context)
 
 
-def milestone_falls_in_range(milestone_date, start_date, end_date, current_year=None):
-    """
-    Check if milestone date (month/day) falls within selected range THIS YEAR.
-
-    Args:
-        milestone_date: Original milestone date (can be any year)
-        start_date: Start date of the range
-        end_date: End date of the range
-        current_year: Year to use for milestone date (defaults to today's year)
-
-    Returns:
-        bool: True if milestone date (this year) falls within range, False otherwise
-    """
-    if current_year is None:
-        current_year = date.today().year
-
-    # Extract month and day from milestone_date
-    milestone_month = milestone_date.month
-    milestone_day = milestone_date.day
-
-    # Handle leap year dates (Feb 29) - use Feb 28 in non-leap years
-    try:
-        milestone_this_year = date(current_year, milestone_month, milestone_day)
-    except ValueError:
-        # Leap year date in non-leap year - use Feb 28
-        milestone_this_year = date(current_year, 2, 28)
-
-    # Check if milestone date (this year) falls within selected range
-    return start_date <= milestone_this_year <= end_date
+def milestone_falls_in_range(milestone_date, start_date, end_date):
+    """Return True if the milestone month/day falls within the selected range."""
+    return anniversary_in_range(milestone_date, start_date, end_date) is not None
 
 
 @staff_member_required
@@ -420,30 +394,22 @@ def milestone_export_view(request):
                 messages.error(request, " ".join(validation_errors))
             return render(request, "members/reports/milestone_export.html", context)
 
-        # Validation passed - filter members by milestone dates falling in range THIS YEAR
-        # Get all active members with milestone dates
         active_members_with_milestones = Member.objects.filter(
             status="active",
             milestone_date__isnull=False,
         )
 
-        # Filter members whose milestone date (this year) falls within selected range
-        current_year = today.year
         filtered_members = [
             member
             for member in active_members_with_milestones
-            if milestone_falls_in_range(
-                member.milestone_date, start_date, end_date, current_year
-            )
+            if milestone_falls_in_range(member.milestone_date, start_date, end_date)
         ]
 
-        # Order by member_id
         filtered_members.sort(key=lambda m: m.member_id or 0)
 
-        # Import and call Excel generation function
         from ..reports.excel import generate_milestone_excel
 
-        return generate_milestone_excel(filtered_members)
+        return generate_milestone_excel(filtered_members, start_date, end_date)
 
     # GET request - display form
     context = {

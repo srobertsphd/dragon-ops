@@ -1,8 +1,9 @@
+from datetime import date
+from io import BytesIO
+
 from django.http import HttpResponse
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from io import BytesIO
-from datetime import date
 
 
 def generate_newsletter_excel(members_queryset):
@@ -274,7 +275,21 @@ def generate_new_member_excel(members_queryset):
     return response
 
 
-def generate_milestone_excel(members_queryset):
+def anniversary_in_range(milestone_date, start_date, end_date):
+    """Return the anniversary date that falls in the selected range, or None."""
+    if not milestone_date:
+        return None
+    for year in range(start_date.year, end_date.year + 1):
+        try:
+            anniversary = date(year, milestone_date.month, milestone_date.day)
+        except ValueError:
+            anniversary = date(year, 2, 28)
+        if start_date <= anniversary <= end_date:
+            return anniversary
+    return None
+
+
+def generate_milestone_excel(members_queryset, start_date, end_date):
     """Generate Excel export of active members whose milestone dates fall within date range"""
 
     # Split members into groups
@@ -312,11 +327,10 @@ def generate_milestone_excel(members_queryset):
             return d.strftime("%m/%d/%Y")
         return ""
 
-    # Helper function to calculate years (current_year - milestone_year)
     def calculate_years(milestone_date):
-        if milestone_date:
-            current_year = date.today().year
-            return current_year - milestone_date.year
+        anniversary = anniversary_in_range(milestone_date, start_date, end_date)
+        if anniversary:
+            return anniversary.year - milestone_date.year
         return ""
 
     # Helper function to get month name from date
@@ -355,28 +369,13 @@ def generate_milestone_excel(members_queryset):
         ]
         return day_names[date_obj.weekday()]
 
-    # Helper function to get BdayLong (day of week + date for milestone THIS YEAR)
     def get_bday_long(milestone_date):
-        if not milestone_date:
+        anniversary = anniversary_in_range(milestone_date, start_date, end_date)
+        if not anniversary:
             return ""
-
-        current_year = date.today().year
-        milestone_month = milestone_date.month
-        milestone_day = milestone_date.day
-
-        # Handle leap year dates (Feb 29) - use Feb 28 in non-leap years
-        try:
-            milestone_this_year = date(current_year, milestone_month, milestone_day)
-        except ValueError:
-            # Leap year date in non-leap year - use Feb 28
-            milestone_this_year = date(current_year, 2, 28)
-
-        # Get day of week name
-        day_name = get_day_of_week_name(milestone_this_year)
-        # Get month name
-        month_name = get_month_name(milestone_this_year)
-        # Format as "Monday, June 15"
-        return f"{day_name}, {month_name} {milestone_day}"
+        day_name = get_day_of_week_name(anniversary)
+        month_name = get_month_name(anniversary)
+        return f"{day_name}, {month_name} {anniversary.day}"
 
     # Helper function to get year from date
     def get_year(date_obj):

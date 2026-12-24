@@ -5,16 +5,17 @@ Tests the milestone export view and Excel generation:
 - milestone_export_view() GET and POST
 - generate_milestone_excel() function
 - Date range validation
-- Milestone date filtering logic (month/day THIS YEAR)
+- Milestone date filtering logic (month/day in the selected range years)
 - Special column calculations (BdayLong, Years, Jmonth, Jyear)
 """
 
-import pytest
 from datetime import date, timedelta
 from decimal import Decimal
 from io import BytesIO
-from django.test import Client
+
+import pytest
 from django.contrib.auth.models import User
+from django.test import Client
 from openpyxl import load_workbook
 
 from members.models import Member, MemberType
@@ -341,6 +342,42 @@ class TestMilestoneExportView:
                 cell.value for row in ws.iter_rows(min_row=2) for cell in row
             ]
 
+    def test_post_view_includes_milestones_in_a_later_year(self, client, member_type):
+        """Test that a range in a later year includes matching milestone members"""
+        today = date.today()
+        target = today + timedelta(days=40)
+        start_date = date(target.year, target.month, 1)
+        end_date = min(date(target.year, target.month, 28), today + timedelta(days=180))
+
+        Member.objects.create(
+            first_name="Future",
+            last_name="Year",
+            member_type=member_type,
+            status="active",
+            milestone_date=date(2015, target.month, min(target.day, 28)),
+            date_joined=date(2020, 1, 15),
+            expiration_date=today + timedelta(days=30),
+        )
+
+        response = client.post(
+            "/reports/milestone-export/",
+            {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+            },
+        )
+
+        assert response.status_code == 200
+        wb = load_workbook(BytesIO(response.content))
+        names = [
+            cell.value
+            for sheet in wb.worksheets
+            for row in sheet.iter_rows(min_row=2)
+            for cell in row
+        ]
+        assert "Future" in names
+        assert "Year" in names
+
 
 @pytest.mark.django_db
 @pytest.mark.integration
@@ -353,7 +390,7 @@ class TestMilestoneFallsInRange:
         start_date = date(2025, 6, 1)
         end_date = date(2025, 7, 31)
 
-        result = milestone_falls_in_range(milestone_date, start_date, end_date, 2025)
+        result = milestone_falls_in_range(milestone_date, start_date, end_date)
         assert result is True
 
     def test_milestone_falls_in_range_returns_false_when_before_range(self):
@@ -362,7 +399,7 @@ class TestMilestoneFallsInRange:
         start_date = date(2025, 6, 1)
         end_date = date(2025, 7, 31)
 
-        result = milestone_falls_in_range(milestone_date, start_date, end_date, 2025)
+        result = milestone_falls_in_range(milestone_date, start_date, end_date)
         assert result is False
 
     def test_milestone_falls_in_range_returns_false_when_after_range(self):
@@ -371,7 +408,7 @@ class TestMilestoneFallsInRange:
         start_date = date(2025, 6, 1)
         end_date = date(2025, 7, 31)
 
-        result = milestone_falls_in_range(milestone_date, start_date, end_date, 2025)
+        result = milestone_falls_in_range(milestone_date, start_date, end_date)
         assert result is False
 
     def test_milestone_falls_in_range_handles_leap_year_date(self):
@@ -381,18 +418,39 @@ class TestMilestoneFallsInRange:
         end_date = date(2025, 2, 28)
 
         # Should use Feb 28 in 2025 (non-leap year)
-        result = milestone_falls_in_range(milestone_date, start_date, end_date, 2025)
+        result = milestone_falls_in_range(milestone_date, start_date, end_date)
         assert result is True  # Feb 28 falls in range
 
-    def test_milestone_falls_in_range_uses_current_year_by_default(self):
-        """Test that function uses current year if not specified"""
-        milestone_date = date(2015, date.today().month, min(date.today().day, 28))
-        start_date = date.today()
-        end_date = date.today() + timedelta(days=30)
+    def test_milestone_falls_in_range_matches_future_year(self):
+        """Test that a January range in a later year still matches January milestones"""
+        milestone_date = date(2015, 1, 15)
+        start_date = date(2027, 1, 1)
+        end_date = date(2027, 1, 31)
 
         result = milestone_falls_in_range(milestone_date, start_date, end_date)
-        # Result depends on whether milestone falls in range this year
-        assert isinstance(result, bool)
+        assert result is True
+
+    def test_milestone_falls_in_range_matches_past_year(self):
+        """Test that a November range still matches after the calendar year changes"""
+        milestone_date = date(2015, 11, 15)
+        start_date = date(2026, 11, 1)
+        end_date = date(2026, 11, 30)
+
+        result = milestone_falls_in_range(milestone_date, start_date, end_date)
+        assert result is True
+
+    def test_milestone_falls_in_range_matches_across_year_boundary(self):
+        """Test that a December-to-January range matches both months"""
+        start_date = date(2026, 12, 1)
+        end_date = date(2027, 1, 31)
+
+        assert (
+            milestone_falls_in_range(date(2015, 12, 15), start_date, end_date) is True
+        )
+        assert milestone_falls_in_range(date(2015, 1, 15), start_date, end_date) is True
+        assert (
+            milestone_falls_in_range(date(2015, 2, 15), start_date, end_date) is False
+        )
 
 
 @pytest.mark.django_db
@@ -442,7 +500,9 @@ class TestMilestoneExcelGeneration:
     def test_response_structure(self, db, member_with_email):
         """Test that response has correct structure"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         assert response.status_code == 200
         assert (
@@ -455,7 +515,9 @@ class TestMilestoneExcelGeneration:
     def test_excel_headers(self, db, member_with_email):
         """Test that Excel file has correct headers"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
@@ -480,36 +542,39 @@ class TestMilestoneExcelGeneration:
     def test_bday_long_format(self, db, member_with_email):
         """Test that BdayLong is formatted correctly: 'DayOfWeek, MonthName Day'"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
 
         # Get BdayLong value (column 7, row 2)
         bday_long = ws.cell(row=2, column=7).value
-        # Should be formatted like "Monday, June 15" (for milestone date June 15, THIS YEAR)
-        assert "," in bday_long  # Should have comma
-        assert "June" in bday_long or "15" in bday_long  # Should have month name or day
+        # June 15, 2027 is a Tuesday
+        assert bday_long == "Tuesday, June 15"
 
     def test_years_calculation(self, db, member_with_email):
-        """Test that Years column calculates current_year - milestone_year"""
+        """Test that Years column uses the anniversary year from the selected range"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
 
         # Years column (column 8, row 2)
         years = ws.cell(row=2, column=8).value
-        # milestone_date = 2015-06-15, current_year = 2025 → Years = 10
-        current_year = date.today().year
-        expected_years = current_year - 2015
-        assert years == expected_years
+        # milestone_date = 2015-06-15, anniversary year = 2027 → Years = 12
+        assert years == 12
 
     def test_jmonth_from_date_joined(self, db, member_with_email):
         """Test that Jmonth uses month name from date_joined"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
@@ -522,7 +587,9 @@ class TestMilestoneExcelGeneration:
     def test_jyear_from_date_joined(self, db, member_with_email):
         """Test that Jyear uses year from date_joined"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
@@ -535,7 +602,9 @@ class TestMilestoneExcelGeneration:
     def test_member_with_email_data(self, db, member_with_email):
         """Test that member with email is correctly formatted"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
@@ -560,7 +629,9 @@ class TestMilestoneExcelGeneration:
     ):
         """Test that member without email goes to 'no email' sheet"""
         queryset = [member_without_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 10, 1), date(2027, 10, 31)
+        )
 
         wb = load_workbook(BytesIO(response.content))
 
@@ -577,13 +648,15 @@ class TestMilestoneExcelGeneration:
     def test_member_with_email_goes_to_main_sheet(self, db, member_with_email):
         """Test that member with email goes to main sheet"""
         queryset = [member_with_email]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 6, 1), date(2027, 6, 30)
+        )
 
         wb = load_workbook(BytesIO(response.content))
 
         # Should have main sheet (first sheet)
         sheet_names = wb.sheetnames
-        main_sheet_name = [name for name in sheet_names if name != "no email"][0]
+        main_sheet_name = next(name for name in sheet_names if name != "no email")
         main_sheet = wb[main_sheet_name]
 
         # Check that member is in main sheet
@@ -594,7 +667,9 @@ class TestMilestoneExcelGeneration:
     def test_empty_queryset_creates_empty_sheet(self, db):
         """Test that empty queryset creates sheet with headers only"""
         queryset = []
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 1, 1), date(2027, 1, 31)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
@@ -620,13 +695,13 @@ class TestMilestoneExcelGeneration:
         )
 
         queryset = [member]
-        response = generate_milestone_excel(queryset)
+        response = generate_milestone_excel(
+            queryset, date(2027, 2, 1), date(2027, 2, 28)
+        )
 
         wb = load_workbook(BytesIO(response.content))
         ws = wb.active
 
         # BdayLong should handle Feb 29 gracefully (use Feb 28 in non-leap years)
         bday_long = ws.cell(row=2, column=7).value
-        assert bday_long is not None  # Should have a value
-        # Should contain "February" or "28" (handled as Feb 28)
-        assert "February" in bday_long or "28" in bday_long
+        assert bday_long == "Sunday, February 28"
