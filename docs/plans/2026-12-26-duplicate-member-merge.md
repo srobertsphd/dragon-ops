@@ -67,6 +67,8 @@ DATABASE_URL="$DATABASE_URL_PROD" uv run python manage.py merge_duplicate_member
 
 Never edit `.env` to point at production. Set `DATABASE_URL` for that command only.
 
+Rehearse on a fresh production-to-dev copy before any production `--apply`. Dev can be restored. Production cannot. A successful dev run does not replace the production dry-run.
+
 Decision file: `data/duplicate_merge_decisions.json`. Each group stores keep UUID, remove UUIDs, expected payment counts, expected payment IDs, and the exact field values to write.
 
 On `--apply`, write `data/duplicate_merge_rollback_<timestamp>.json` with:
@@ -267,17 +269,27 @@ No code until this plan is approved for implementation.
 4. `data/duplicate_merge_summary_2026-12-26.md` — written
 5. `docs/plans/2026-12-26-duplicate-member-merge.md` — this file
 
+## Dev rehearsal
+
+On December 26, 2026, current dev already matched production for this merge: 1,215 members, 1,908 payments, all 55 merge UUIDs present, and matching status, member number, join date, and payment count. Refresh dev from production again immediately before the rehearsal, because production can still change.
+
+Dev restore path if the rehearsal is wrong: `uv run python manage.py restore_dev_from_backup` or `uv run python manage.py sync_prod_to_dev`.
+
 ## Order
 
 1. Write the decision file from the December 26 production snapshot.
 2. Write the command and tests.
 3. Run `uv run pytest tests/test_merge_duplicate_members.py`.
 4. Back up production: `uv run python manage.py backup_database --db-type prod`.
-5. Dry-run on production and review the output.
-6. Only then `--apply`.
-7. Back up production again.
-8. Spot-check the 26 kept records and confirm the 29 extras are gone.
-9. Keep the before backup, after backup, dry-run output, apply output, and rollback file with this plan.
+5. Sync that production copy to dev: `uv run python manage.py sync_prod_to_dev`.
+6. Dry-run on dev and review the output.
+7. Apply on dev: `uv run python manage.py merge_duplicate_members --apply`.
+8. Spot-check the 26 kept records, the 6 moved payments, and that the 29 extras are gone.
+9. Dry-run on production and review the output.
+10. Only then `--apply` on production.
+11. Back up production again.
+12. Spot-check production the same way as step 8.
+13. Keep the before backup, after backup, dry-run output, apply output, and rollback file with this plan.
 
 ## Address and phone choices
 
