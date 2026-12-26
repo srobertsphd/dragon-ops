@@ -1,0 +1,98 @@
+# Plan for a simpler Member Search
+
+**December 26, 2026** · Proposed · Documentation only
+
+## Goal
+
+Someone at the desk can type a first name, last name, full name, or member number and see matches directly under the search field. They can open a record, return to the same results, and clear the search for the next person.
+
+The three agreed changes are to put results first, collapse the filters into one control, and search as the user types with support for full names. Keep creation out of Member Search, including the no-results message. Leave the shared navigation and separate Add Member workflow alone.
+
+## What the page would show
+
+On arrival, focus the search box. Offer **Expired members** and **Expiring soon** as optional one-click lookups below it. Keep the current statistics below those shortcuts on the idle page only. Skip a separate Browse Members button.
+
+After a lookup, hide the shortcuts and statistics. Keep the query visible and put the count and Filters button on one line above the first match. For example, using fictional records,
+
+```text
+Member Search
+[ Smith                       ] [ Search ] [ Clear ]
+2 matches                                  [ Filters ]
+
+Alex Smith    #124    Active      Expires Mar 31, 2027
+Jordan Smith  #382    Active      Expired Nov 30, 2026
+```
+
+- Make the entire row a link to the existing member detail page. Keep membership type and email as secondary information to distinguish similar names. Omit the number when unassigned. Let rows wrap on small screens.
+- Show status and expiration separately. An active record can have overdue dues. Use text for both, even when color is available.
+- Open **Filters** on demand. When collapsed, show any applied restriction beside the count with a way to remove it. A zero-match search should keep the query and offer to clear restrictions or try another name or number.
+- **Clear** resets the query, filters, and page number, restores the idle page, and returns focus to the field. Clearing the last character also restores the idle page when no filter is selected.
+
+## Proposed filter defaults
+
+Start with all statuses so staff can find returning members. Keep the existing All, Active, and Inactive choices. All includes deceased records, as it does today. Add an expiration selector with Any, Expired, and Expiring soon. The idle shortcuts apply the same filters as the selector.
+
+| Lookup | Proposed rule | Order without a name |
+| --- | --- | --- |
+| Expired members | Active records with expiration before today | Most recently expired first |
+| Expiring soon | Active records expiring today through 30 days from today, inclusive | Earliest expiration first |
+
+Selecting an expiration window sets status to Active and shows that restriction. Choosing All or Inactive clears the window. A name or number can narrow either list. These are read-only lookups. They do not change membership status or the cutoffs in reports and deactivation tools.
+
+Keep the existing last-name ranges and recent joins or reactivations inside an optional section of Filters for now. Those are standalone lists. Selecting one clears the text and expiration window, and starting a text search exits that list. Keep old `?browse=` and `?recent=` links working. Defer additional filters until staff identify a need.
+
+## Implementation sequence
+
+- [ ] **Phase 1 — Simplify the page**
+- [ ] **Phase 2 — Improve search matching**
+- [ ] **Phase 3 — Add expiration filters and shortcuts**
+- [ ] **Phase 4 — Enable live search**
+
+Work through one phase at a time. Add and run the relevant tests in each phase, then pause for review. Check off the phase above after review and keep its changes in a separate commit.
+
+### Phase 1 — Simplify the page
+
+- [ ] Put matches immediately under the search field, collapse existing filters, and add Clear. Simplify rows as shown above. Keep the current matching rules.
+
+- [ ] Keep the authenticated `members:search` GET route at `/search/` in `members/urls.py`. In `members/views/search.py`, derive a single lookup state from the request.
+- [ ] Only calculate active members, total payments, and available IDs for the idle page. Distinguish an empty result set from an unsubmitted search so zero matches never bring the statistics back.
+- [ ] In `members/templates/members/search.html`, keep the GET form and Search button. Use a native `<details>` disclosure for Filters and a reset link to the bare search URL. Extract the count, rows, and empty message into `members/templates/members/_search_results.html`. Retain the existing `member_uuid` links.
+- [ ] **Review** the idle page, matches, and zero results on desktop and mobile. Confirm Clear resets the form and no filters or statistics push the first match down.
+
+### Phase 2 — Improve search matching
+
+- [ ] In `members/views/search.py`, separate parameter handling and queryset construction from rendering. Keep `select_related("member_type")`. Give a nonblank `q` precedence over stale `recent` or `browse` parameters. The current branch order does the opposite.
+- [ ] Trim whitespace and collapse repeated spaces. Match digits with an optional leading `#` against the current `member_id` only. Encode the hash as `%23` in URLs. Never search `preferred_member_id` since numbers can be reassigned. Handle out-of-range numeric input without a database error.
+- [ ] Preserve partial, case-insensitive first and last name matching. Annotate a full name with Django's `Concat` and `Value(" ")` for queries such as `Alex Sm`. The existing `Member.full_name` is a Python property. Use `Case` and `When` to rank exact names before prefixes and then other partial matches. Within each rank, show active members first, then sort by last name, first name, and UUID.
+- [ ] **Review** familiar names and numbers, including duplicate names and reassigned IDs. Confirm the most relevant matches appear first.
+
+### Phase 3 — Add expiration filters and shortcuts
+
+- [ ] Add **Expired members** and **Expiring soon** to the idle page and the matching options to Filters. Retain the existing collapsed choices.
+- [ ] Use one GET form with `q`, `status`, and `expiry` (`expired` or `soon`) so a name or number can narrow a filtered list. Treat an explicit status or expiration restriction as a lookup even without text.
+- [ ] Apply date comparisons to `expiration_date` using the same definition of today as `Member.is_membership_expired()` in `members/models.py`. The app currently uses UTC.
+- [ ] Paginate broad results with Django's `Paginator` (proposed 25 per page), preserve filters in links, and reset to page one on edits.
+- [ ] **Review** the 30-day boundaries, filtered searches, and shortcut results. Decide whether the older filters are still useful.
+
+### Phase 4 — Enable live search
+
+- [ ] Load `members/static/members/js/search.js` through the existing `extra_js` block in `members/templates/members/base.html` from the search template only. Wait about 250 ms after the last keystroke. Submit immediately on Enter or Search. Keep the normal GET workflow usable without JavaScript.
+- [ ] Fetch the same authenticated URL with a fragment request header. Render the shared results partial for that header and the full page otherwise. Vary the response on the header. Keep the input and disclosure in place so typing retains focus. Include the idle shortcuts and statistics in the partial's idle branch so clearing a bookmarked search restores them too.
+- [ ] Cancel superseded requests and ignore late responses, including after Clear. Update the URL with `history.replaceState` so Back from a member record restores the lookup without a history entry per letter. Announce the count via a polite live region. On failure, indicate that results could not refresh and allow a normal form submission.
+- [ ] **Review** live search on desktop and mobile, including slow connections, Clear, Back, and the fallback with JavaScript disabled.
+
+No schema migration, separate API, or new JavaScript framework is expected. Each step can be reviewed independently. If live updates cause trouble, disable the script and retain the standard search form.
+
+## Verification
+
+Add Django tests in `tests/test_member_search.py` and run them with the existing route and redirect tests.
+
+```bash
+uv run pytest tests/test_member_search.py tests/test_views.py tests/test_edit_member.py
+```
+
+- Check authentication for both response types, idle versus zero matches, results placement, and the absence of a creation prompt in the search content.
+- Cover partial and full names, mixed case, extra spaces, exact-match ranking, duplicate names, inactive records without numbers, and a recycled number with and without `#`.
+- Fix today in tests. Check yesterday, today, day 30, and day 31, plus an inactive expired record. Verify shortcut and filter results agree.
+- Check legacy links, query precedence, filter removal, stable pagination, and equivalent full-page and fragment results.
+- On desktop and a phone, try rapid typing on a slow connection, Clear during a request, keyboard navigation, opening a member and going Back, and searching with JavaScript disabled. Confirm the first match is visible without scrolling past filters or statistics.
