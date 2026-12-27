@@ -1,197 +1,74 @@
 {% extends 'members/base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'members/css/search.css' %}">
+{% endblock %}
 
 {% block title %}Member Search - ALANO CLUB{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-10">
-            <div class="card">
-                <div class="card-header text-center bg-primary text-white">
-                    <h1 class="mb-0">
-                        <i class="bi bi-search me-2"></i>
-                        Member Search
-                    </h1>
-                </div>
-                
-                <!-- Statistics Banner -->
-                <div class="bg-light border-bottom py-3">
-                    <div class="row g-3 px-3">
-                        <div class="col-md-4">
-                            <div class="card border-0 shadow-sm h-100" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-                                <div class="card-body text-center py-3">
-                                    <h2 class="mb-1 text-primary">{{ active_members_count }}</h2>
-                                    <small class="text-muted d-block">Active Members</small>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="card border-0 shadow-sm h-100" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-                                <div class="card-body text-center py-3">
-                                    <h2 class="mb-1 text-success">{{ total_payments_count }}</h2>
-                                    <small class="text-muted d-block">Total Payments</small>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="card border-0 shadow-sm h-100" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-                                <div class="card-body text-center py-3">
-                                    <h2 class="mb-1 text-info">{{ available_ids_count }}</h2>
-                                    <small class="text-muted d-block">Available IDs</small>
-                                </div>
-                            </div>
-                        </div>
+<div class="member-search mx-auto my-3">
+    <section class="card" aria-labelledby="search-heading">
+        <div class="card-header bg-primary text-white text-center">
+            <h1 class="h4 my-1" id="search-heading">Member Search</h1>
+        </div>
+        {% if not has_lookup %}
+            <div class="bg-light border-bottom text-center py-3 px-2">
+                <div class="row g-0 small">
+                    <div class="col-4 border-end">
+                        <strong class="d-block h4 mb-1 fw-semibold">{{ active_members_count }}</strong>Active Members
                     </div>
-                </div>
-                
-                <div class="card-body">
-                    <!-- Search Form -->
-                    <form method="get" class="mb-4">
-                        <div class="input-group input-group-lg">
-                            <input type="text" 
-                                   name="q" 
-                                   class="form-control" 
-                                   placeholder="Enter member name or ID..."
-                                   value="{{ query }}"
-                                   autofocus>
-                            <button class="btn btn-primary" type="submit">
-                                <i class="bi bi-search me-1"></i>
-                                Search
-                            </button>
-                        </div>
-                        <small class="form-text text-muted mt-2">
-                            Search by first name, last name, or member ID number
-                        </small>
-                    </form>
-
-                    <!-- Status Filter Buttons -->
-                    <div class="text-center mb-4">
-                        <small class="text-muted d-block mb-2">Filter by status:</small>
-                        <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
-                            <a href="?{% if query %}q={{ query }}&{% elif recent_filter %}recent={{ recent_filter }}&{% elif browse_range %}browse={{ browse_range }}&{% endif %}status=all" 
-                               class="btn btn-outline-primary btn-sm {% if status_filter == 'all' or not status_filter %}active{% endif %}">All</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif recent_filter %}recent={{ recent_filter }}&{% elif browse_range %}browse={{ browse_range }}&{% endif %}status=active" 
-                               class="btn btn-outline-primary btn-sm {% if status_filter == 'active' %}active{% endif %}">Active</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif recent_filter %}recent={{ recent_filter }}&{% elif browse_range %}browse={{ browse_range }}&{% endif %}status=inactive" 
-                               class="btn btn-outline-primary btn-sm {% if status_filter == 'inactive' %}active{% endif %}">Inactive</a>
-                        </div>
+                    <div class="col-4 border-end">
+                        <strong class="d-block h4 mb-1 fw-semibold">{{ total_payments_count }}</strong>Total Payments
                     </div>
-
-                    <!-- Recently Added Filter Buttons -->
-                    <div class="text-center mb-4">
-                        <small class="text-muted d-block mb-2">Or view recently added members:</small>
-                        <div class="d-flex flex-wrap justify-content-center gap-2">
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}recent=30" 
-                               class="btn btn-outline-primary btn-sm {% if recent_filter == '30' and not query %}active{% endif %}">Last 30 Days</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}recent=180" 
-                               class="btn btn-outline-primary btn-sm {% if recent_filter == '180' and not query %}active{% endif %}">Last 6 Months</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}recent=365" 
-                               class="btn btn-outline-primary btn-sm {% if recent_filter == '365' and not query %}active{% endif %}">Last Year</a>
-                        </div>
-                        {% if recent_filter and not query %}
-                            <div class="mt-2">
-                                <a href="{% url 'members:search' %}{% if status_filter and status_filter != 'all' %}?status={{ status_filter }}{% endif %}" class="btn btn-outline-secondary btn-sm">
-                                    <i class="bi bi-x-circle me-1"></i>Clear Filter
-                                </a>
-                            </div>
-                        {% endif %}
+                    <div class="col-4">
+                        <strong class="d-block h4 mb-1 fw-semibold">{{ available_ids_count }}</strong>Available IDs
                     </div>
-
-                    <!-- Alphabet Browse Buttons -->
-                    <div class="text-center mb-4">
-                        <small class="text-muted d-block mb-2">Or browse by last name:</small>
-                        <div class="d-flex flex-wrap justify-content-center gap-2">
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=A-C" class="btn btn-outline-primary btn-sm {% if browse_range == 'A-C' and not query %}active{% endif %}">A-C</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=D-F" class="btn btn-outline-primary btn-sm {% if browse_range == 'D-F' and not query %}active{% endif %}">D-F</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=G-I" class="btn btn-outline-primary btn-sm {% if browse_range == 'G-I' and not query %}active{% endif %}">G-I</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=J-L" class="btn btn-outline-primary btn-sm {% if browse_range == 'J-L' and not query %}active{% endif %}">J-L</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=M-O" class="btn btn-outline-primary btn-sm {% if browse_range == 'M-O' and not query %}active{% endif %}">M-O</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=P-R" class="btn btn-outline-primary btn-sm {% if browse_range == 'P-R' and not query %}active{% endif %}">P-R</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=S-U" class="btn btn-outline-primary btn-sm {% if browse_range == 'S-U' and not query %}active{% endif %}">S-U</a>
-                            <a href="?{% if query %}q={{ query }}&{% elif status_filter and status_filter != 'all' %}status={{ status_filter }}&{% endif %}{% if recent_filter and not query %}recent={{ recent_filter }}&{% endif %}browse=V-Z" class="btn btn-outline-primary btn-sm {% if browse_range == 'V-Z' and not query %}active{% endif %}">V-Z</a>
-                        </div>
-                        {% if browse_range and not query %}
-                            <div class="mt-2">
-                                <a href="{% url 'members:search' %}{% if query %}?q={{ query }}{% endif %}" class="btn btn-outline-secondary btn-sm">
-                                    <i class="bi bi-x-circle me-1"></i>Clear Filter
-                                </a>
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    {% if query or browse_range or recent_filter %}
-                        <hr>
-                        {% if recent_filter %}
-                            <h5>Recently Added Members
-                            {% if recent_filter == '30' %}(Last 30 Days){% elif recent_filter == '180' %}(Last 6 Months){% elif recent_filter == '365' %}(Last Year){% endif %}
-                            {% if status_filter and status_filter != 'all' %} - {{ status_filter|title }} Only{% endif %}</h5>
-                        {% elif query %}
-                            <h5>Search Results for "{{ query }}"
-                            {% if status_filter and status_filter != 'all' %} ({{ status_filter|title }} Only){% endif %}</h5>
-                        {% elif browse_range %}
-                            <h5>Members with Last Names {{ browse_range }}
-                            {% if status_filter and status_filter != 'all' %} ({{ status_filter|title }} Only){% endif %}</h5>
-                        {% endif %}
-                        
-                        {% if members %}
-                            <div class="list-group">
-                                {% for member in members %}
-                                <a href="{% url 'members:member_detail' member.member_uuid %}" 
-                                   class="list-group-item list-group-item-action">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <h6 class="mb-1">
-                                                {{ member.full_name }}
-                                                {% if member.member_id %}
-                                                    <span class="badge bg-secondary ms-2">#{{ member.member_id }}</span>
-                                                {% endif %}
-                                            </h6>
-                                            <small class="text-muted">
-                                                {% if member.member_type %}{{ member.member_type.member_type }}{% endif %}
-                                                {% if member.email %} • {{ member.email }}{% endif %}
-                                                {% if member.date_joined %} • Joined: {{ member.date_joined|date:"M j, Y" }}{% endif %}
-                                                {% if member.date_reactivated %} • Reactivated: {{ member.date_reactivated|date:"M j, Y" }}{% endif %}
-                                            </small>
-                                        </div>
-                                        <div class="text-end">
-                                            <span class="badge badge-status status-{{ member.status|lower }}">
-                                                {{ member.get_status_display }}
-                                            </span>
-                                            <div>
-                                                <small class="text-muted">
-                                                    Expires: {{ member.expiration_date|date:"M j, Y" }}
-                                                </small>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </a>
-                                {% endfor %}
-                            </div>
-                            
-                            <div class="mt-3 text-center">
-                                <small class="text-muted">
-                                    Found {{ members.count }} member{{ members.count|pluralize }}
-                                </small>
-                            </div>
-                        {% else %}
-                            <div class="text-center py-4">
-                                <i class="bi bi-search text-muted" style="font-size: 3rem;"></i>
-                                <h5 class="text-muted mt-3">No members found</h5>
-                                <p class="text-muted">
-                                    {% if recent_filter %}
-                                        No members found{% if recent_filter == '30' %} in the last 30 days{% elif recent_filter == '180' %} in the last 6 months{% elif recent_filter == '365' %} in the last year{% endif %}.
-                                    {% elif query %}
-                                        Try searching for a different name or member ID.
-                                    {% elif browse_range %}
-                                        No members found with last names {{ browse_range }}.
-                                    {% endif %}
-                                </p>
-                            </div>
-                        {% endif %}
-                    {% endif %}
                 </div>
             </div>
+        {% endif %}
+        <div class="card-body p-sm-4">
+            <form method="get" role="search" class="member-search-controls d-flex flex-wrap justify-content-center gap-2 mx-auto">
+                {% if status_filter != 'all' %}
+                    <input type="hidden" name="status" value="{{ status_filter }}">
+                {% endif %}
+                <div class="input-group">
+                    <input type="search" class="form-control" name="q" value="{{ query }}"
+                           aria-label="First name, last name or member ID"
+                           placeholder="Name or ID" {% if not has_lookup %}autofocus{% endif %}>
+                    <button type="submit" class="btn btn-primary">Search</button>
+                </div>
+                <a class="btn btn-outline-secondary" href="{% url 'members:search' %}">Clear</a>
+                <details>
+                    <summary class="btn btn-outline-primary dropdown-toggle">Filters</summary>
+                    <div class="bg-light rounded p-3 mt-2">
+                        <div class="small fw-semibold mb-2">Membership status</div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            {% for status in status_options %}
+                                <a class="btn btn-sm btn-outline-primary {% if status_filter == status %}active{% endif %}"
+                                   href="?status={{ status }}{% if recent_filter %}&amp;recent={{ recent_filter }}{% elif browse_range %}&amp;browse={{ browse_range }}{% elif query %}&amp;q={{ query|urlencode }}{% endif %}">{{ status|title }}</a>
+                            {% endfor %}
+                        </div>
+                        <div class="small fw-semibold mt-3 mb-2">Recently joined or reactivated</div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            {% for days, label in recent_options.items %}
+                                <a class="btn btn-sm btn-outline-primary {% if recent_filter == days %}active{% endif %}"
+                                   href="?recent={{ days }}&amp;status={{ status_filter }}">{{ label }}</a>
+                            {% endfor %}
+                        </div>
+                        <div class="small fw-semibold mt-3 mb-2">Browse by last name</div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            {% for letters in browse_ranges %}
+                                <a class="btn btn-sm btn-outline-primary {% if browse_range == letters %}active{% endif %}"
+                                   href="?browse={{ letters }}&amp;status={{ status_filter }}">{{ letters }}</a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </details>
+            </form>
+            {% include "members/_search_results.html" %}
         </div>
-    </div>
+    </section>
 </div>
 {% endblock %}

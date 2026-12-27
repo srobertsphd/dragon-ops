@@ -1,6 +1,6 @@
 # Plan for a simpler Member Search
 
-**December 26, 2026** · Proposed · Documentation only
+**December 26, 2026** · Phase 1 implemented, awaiting review
 
 ## Goal
 
@@ -10,17 +10,18 @@ The three agreed changes are to put results first, collapse the filters into one
 
 ## What the page would show
 
-On arrival, focus the search box. Offer **Expired members** and **Expiring soon** as optional one-click lookups below it. Keep the current statistics below those shortcuts on the idle page only. Skip a separate Browse Members button.
+On arrival, focus the search box. Offer **Expired members** and **Expiring soon** as optional one-click lookups below it. Keep the statistics above the centered search controls on the idle page only. Skip a separate Browse Members button.
 
-After a lookup, hide the shortcuts and statistics. Keep the query visible and put the count and Filters button on one line above the first match. For example, using fictional records,
+After a lookup, hide the shortcuts and statistics. Keep the query visible and keep Filters beside Clear. Show the count above the first match. For example, using fictional records,
 
 ```text
 Member Search
-[ Smith                       ] [ Search ] [ Clear ]
-2 matches                                  [ Filters ]
+[ Smith                       ] [ Search ] [ Clear ] [ Filters ]
+2 matches
 
-Alex Smith    #124    Active      Expires Mar 31, 2027
-Jordan Smith  #382    Active      Expired Nov 30, 2026
+Member               Type       Status      Expiration
+Alex Smith    #124   Regular    Active      Mar 31, 2027
+Jordan Smith  #382   Senior     Active      Expired Nov 30, 2026
 ```
 
 - Make the entire row a link to the existing member detail page. Keep membership type and email as secondary information to distinguish similar names. Omit the number when unassigned. Let rows wrap on small screens.
@@ -48,22 +49,23 @@ Keep the existing last-name ranges and recent joins or reactivations inside an o
 - [ ] **Phase 3 — Add expiration filters and shortcuts**
 - [ ] **Phase 4 — Enable live search**
 
-Work through one phase at a time. Add and run the relevant tests in each phase, then pause for review. Check off the phase above after review and keep its changes in a separate commit.
+Work through one phase at a time. Add and run the relevant tests in each phase, then pause for review. Check off the phase above after review and provide a suggested commit message. The user handles all commits.
 
 ### Phase 1 — Simplify the page
 
-- [ ] Put matches immediately under the search field, collapse existing filters, and add Clear. Simplify rows as shown above. Keep the current matching rules.
-
-- [ ] Keep the authenticated `members:search` GET route at `/search/` in `members/urls.py`. In `members/views/search.py`, derive a single lookup state from the request.
-- [ ] Only calculate active members, total payments, and available IDs for the idle page. Distinguish an empty result set from an unsubmitted search so zero matches never bring the statistics back.
-- [ ] In `members/templates/members/search.html`, keep the GET form and Search button. Use a native `<details>` disclosure for Filters and a reset link to the bare search URL. Extract the count, rows, and empty message into `members/templates/members/_search_results.html`. Retain the existing `member_uuid` links.
+- [x] Put matches immediately under the search field, collapse existing filters, and add Clear. Center the controls and align Member, Type, Status, and Expiration in a panel up to 960 pixels wide.
+- [x] Use green for active and gray for inactive. Highlight active memberships expiring within 30 days in amber and overdue ones in red. Keep the status and warning text visible.
+- [x] Keep the authenticated `members:search` GET route at `/search/` in `members/urls.py`. In `members/views/search.py`, derive a single lookup state from the request.
+- [x] Only calculate active members, total payments, and available IDs for the idle page. Distinguish an empty result set from an unsubmitted search so zero matches never bring the statistics back.
+- [x] In `members/templates/members/search.html`, keep the GET form and Search button. Use a native `<details>` disclosure for Filters and a reset link to the bare search URL. Extract the count, rows, and empty message into `members/templates/members/_search_results.html`. Retain the existing `member_uuid` links.
 - [ ] **Review** the idle page, matches, and zero results on desktop and mobile. Confirm Clear resets the form and no filters or statistics push the first match down.
 
 ### Phase 2 — Improve search matching
 
 - [ ] In `members/views/search.py`, separate parameter handling and queryset construction from rendering. Keep `select_related("member_type")`. Give a nonblank `q` precedence over stale `recent` or `browse` parameters. The current branch order does the opposite.
 - [ ] Trim whitespace and collapse repeated spaces. Match digits with an optional leading `#` against the current `member_id` only. Encode the hash as `%23` in URLs. Never search `preferred_member_id` since numbers can be reassigned. Handle out-of-range numeric input without a database error.
-- [ ] Preserve partial, case-insensitive first and last name matching. Annotate a full name with Django's `Concat` and `Value(" ")` for queries such as `Alex Sm`. The existing `Member.full_name` is a Python property. Use `Case` and `When` to rank exact names before prefixes and then other partial matches. Within each rank, show active members first, then sort by last name, first name, and UUID.
+- [ ] Preserve partial, case-insensitive first and last name matching. Annotate a full name with Django's `Concat` and `Value(" ")` for queries such as `Alex Sm`. The existing `Member.full_name` is a Python property.
+- [x] Moved up during Phase 1 review. Use `Case` and `When` to rank exact names before prefixes and then other partial matches. Within each rank, show active members first, then sort by last name, first name, and UUID.
 - [ ] **Review** familiar names and numbers, including duplicate names and reassigned IDs. Confirm the most relevant matches appear first.
 
 ### Phase 3 — Add expiration filters and shortcuts
