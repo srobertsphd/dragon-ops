@@ -122,3 +122,85 @@ def test_expiration_warnings(search_client, member, status, days, style):
     assert f'class="search-status {status}"' in html
     assert f'class="search-expiration {style}"' in html
     assert ("Expiring soon" in html) == (style == "soon")
+
+
+@pytest.mark.parametrize(
+    "query,normalized",
+    [
+        ("  aLeX   sMiTh  ", "aLeX sMiTh"),
+        ("Alex\tSm", "Alex Sm"),
+        ("lex sm", "lex sm"),
+    ],
+)
+def test_full_name_search(search_client, member, query, normalized):
+    response = search_client.get("/search/", {"q": query})
+    assert response.context["query"] == normalized
+    assert list(response.context["members"]) == [member]
+
+
+def test_full_name_ranking_and_duplicate_names(search_client, member):
+    def create_member(first, last, status):
+        return Member.objects.create(
+            first_name=first,
+            last_name=last,
+            status=status,
+            member_type=member.member_type,
+            date_joined=member.date_joined,
+            expiration_date=member.expiration_date,
+        )
+
+    duplicate = create_member("Alex", "Smith", "active")
+    inactive = create_member("Alex", "Smith", "inactive")
+    prefix = create_member("Alex", "Smithson", "active")
+    partial = create_member("Jo Alex", "Smith", "active")
+    create_member("Alex", "Jones", "active")
+
+    response = search_client.get("/search/", {"q": "alex smith"})
+    matches = list(response.context["members"])
+    assert matches[:2] == sorted([member, duplicate], key=lambda m: m.member_uuid)
+    assert matches[2:] == [inactive, prefix, partial]
+    assert response.content.count(b'class="search-result"') == 5
+
+
+@pytest.mark.parametrize("query", ["124", "#124", " #00124 ", "# 124"])
+def test_number_lookup_only_matches_current_holder(search_client, member, query):
+    previous = Member.objects.create(
+        first_name="Previous",
+        last_name="Holder",
+        status="inactive",
+        preferred_member_id=member.member_id,
+        member_type=member.member_type,
+        date_joined=member.date_joined,
+        expiration_date=member.expiration_date,
+    )
+    response = search_client.get("/search/", {"q": query})
+    assert list(response.context["members"]) == [member]
+    assert not search_client.get(
+        "/search/", {"q": query, "status": "inactive"}
+    ).context["members"]
+    by_name = search_client.get("/search/", {"q": "Previous Holder"})
+    assert list(by_name.context["members"]) == [previous]
+    assert "#124" not in by_name.content.decode()
+
+
+def test_hash_is_encoded_in_status_links(search_client, member):
+    response = search_client.get("/search/?q=%23124")
+    assert 'href="?status=active&amp;q=%23124"' in response.content.decode()
+
+
+@pytest.mark.parametrize("query", ["#0", "1001", "9" * 40, "#" + "9" * 40])
+def test_out_of_range_id_returns_empty_results(search_client, member, query):
+    response = search_client.get("/search/", {"q": query})
+    assert response.status_code == 200
+    assert "No members found" in response.content.decode()
+
+
+@pytest.mark.parametrize("query", ["Alex Smith", "#124"])
+def test_query_overrides_old_lists_but_keeps_status(search_client, member, query):
+    params = {"q": query, "recent": "30", "browse": "A-C", "status": "active"}
+    response = search_client.get("/search/", params)
+    assert list(response.context["members"]) == [member]
+    assert response.context["recent_filter"] == response.context["browse_range"] == ""
+    assert response.context["status_filter"] == "active"
+    params["status"] = "inactive"
+    assert not search_client.get("/search/", params).context["members"]

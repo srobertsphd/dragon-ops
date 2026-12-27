@@ -1,6 +1,6 @@
 # Plan for a simpler Member Search
 
-**December 26, 2026** · Phase 1 implemented, awaiting review
+**December 26, 2026** · Phase 1 reviewed · Phase 2 implemented, awaiting review
 
 ## Goal
 
@@ -44,7 +44,7 @@ Keep the existing last-name ranges and recent joins or reactivations inside an o
 
 ## Implementation sequence
 
-- [ ] **Phase 1 — Simplify the page**
+- [x] **Phase 1 — Simplify the page**
 - [ ] **Phase 2 — Improve search matching**
 - [ ] **Phase 3 — Add expiration filters and shortcuts**
 - [ ] **Phase 4 — Enable live search**
@@ -58,14 +58,14 @@ Work through one phase at a time. Add and run the relevant tests in each phase, 
 - [x] Keep the authenticated `members:search` GET route at `/search/` in `members/urls.py`. In `members/views/search.py`, derive a single lookup state from the request.
 - [x] Only calculate active members, total payments, and available IDs for the idle page. Distinguish an empty result set from an unsubmitted search so zero matches never bring the statistics back.
 - [x] In `members/templates/members/search.html`, keep the GET form and Search button. Use a native `<details>` disclosure for Filters and a reset link to the bare search URL. Extract the count, rows, and empty message into `members/templates/members/_search_results.html`. Retain the existing `member_uuid` links.
-- [ ] **Review** the idle page, matches, and zero results on desktop and mobile. Confirm Clear resets the form and no filters or statistics push the first match down.
+- [x] **Review** the idle page, matches, and zero results on desktop and mobile. Confirm Clear resets the form and no filters or statistics push the first match down.
 
 ### Phase 2 — Improve search matching
 
-- [ ] In `members/views/search.py`, separate parameter handling and queryset construction from rendering. Keep `select_related("member_type")`. Give a nonblank `q` precedence over stale `recent` or `browse` parameters. The current branch order does the opposite.
-- [ ] Trim whitespace and collapse repeated spaces. Match digits with an optional leading `#` against the current `member_id` only. Encode the hash as `%23` in URLs. Never search `preferred_member_id` since numbers can be reassigned. Handle out-of-range numeric input without a database error.
-- [ ] Preserve partial, case-insensitive first and last name matching. Annotate a full name with Django's `Concat` and `Value(" ")` for queries such as `Alex Sm`. The existing `Member.full_name` is a Python property.
-- [x] Moved up during Phase 1 review. Use `Case` and `When` to rank exact names before prefixes and then other partial matches. Within each rank, show active members first, then sort by last name, first name, and UUID.
+- [x] In `members/views/search.py`, separate parameter handling and queryset construction from rendering. Keep `select_related("member_type")`. Give a nonblank `q` precedence over stale `recent` or `browse` parameters.
+- [x] Trim whitespace and collapse repeated spaces. Match digits with an optional leading `#` against the current `member_id` only. Encode the hash as `%23` in URLs. Never search `preferred_member_id` since numbers can be reassigned. Handle out-of-range numeric input without a database error.
+- [x] Preserve partial, case-insensitive first and last name matching. Build a full-name alias for multiword queries with Django's `Concat` and `Value(" ")` for queries such as `Alex Sm`. The existing `Member.full_name` is a Python property.
+- [x] Ranking was added during Phase 1 review. Use `Case` and `When` to rank exact names before prefixes and then other partial matches. Within each rank, show active members first, then sort by last name, first name, and UUID.
 - [ ] **Review** familiar names and numbers, including duplicate names and reassigned IDs. Confirm the most relevant matches appear first.
 
 ### Phase 3 — Add expiration filters and shortcuts
