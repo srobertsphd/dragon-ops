@@ -1,6 +1,6 @@
 # Plan for a simpler Member Search
 
-**December 26, 2026** · Phase 1 reviewed · Phase 2 implemented, awaiting review
+**December 26, 2026** · Phases 1 and 2 reviewed · Phase 3 implemented, awaiting review
 
 ## Goal
 
@@ -38,14 +38,14 @@ Start with all statuses so staff can find returning members. Keep the existing A
 | Expired members | Active records with expiration before today | Most recently expired first |
 | Expiring soon | Active records expiring today through 30 days from today, inclusive | Earliest expiration first |
 
-Selecting an expiration window sets status to Active and shows that restriction. Choosing All or Inactive clears the window. A name or number can narrow either list. These are read-only lookups. They do not change membership status or the cutoffs in reports and deactivation tools.
+Selecting an expiration window sets status to Active and shows that restriction beside the result count. Selecting × there clears filters and keeps the submitted name or ID. Clear resets the entire lookup. Choosing All or Inactive clears the window. A name or number can narrow either list. These are read-only lookups. They do not change membership status or the cutoffs in reports and deactivation tools.
 
 Keep the existing last-name ranges and recent joins or reactivations inside an optional section of Filters for now. Those are standalone lists. Selecting one clears the text and expiration window, and starting a text search exits that list. Keep old `?browse=` and `?recent=` links working. Defer additional filters until staff identify a need.
 
 ## Implementation sequence
 
 - [x] **Phase 1 — Simplify the page**
-- [ ] **Phase 2 — Improve search matching**
+- [x] **Phase 2 — Improve search matching**
 - [ ] **Phase 3 — Add expiration filters and shortcuts**
 - [ ] **Phase 4 — Enable live search**
 
@@ -66,14 +66,14 @@ Work through one phase at a time. Add and run the relevant tests in each phase, 
 - [x] Trim whitespace and collapse repeated spaces. Match digits with an optional leading `#` against the current `member_id` only. Encode the hash as `%23` in URLs. Never search `preferred_member_id` since numbers can be reassigned. Handle out-of-range numeric input without a database error.
 - [x] Preserve partial, case-insensitive first and last name matching. Build a full-name alias for multiword queries with Django's `Concat` and `Value(" ")` for queries such as `Alex Sm`. The existing `Member.full_name` is a Python property.
 - [x] Ranking was added during Phase 1 review. Use `Case` and `When` to rank exact names before prefixes and then other partial matches. Within each rank, show active members first, then sort by last name, first name, and UUID.
-- [ ] **Review** familiar names and numbers, including duplicate names and reassigned IDs. Confirm the most relevant matches appear first.
+- [x] **Review** familiar names and numbers, including duplicate names and reassigned IDs. Confirm the most relevant matches appear first.
 
 ### Phase 3 — Add expiration filters and shortcuts
 
-- [ ] Add **Expired members** and **Expiring soon** to the idle page and the matching options to Filters. Retain the existing collapsed choices.
-- [ ] Use one GET form with `q`, `status`, and `expiry` (`expired` or `soon`) so a name or number can narrow a filtered list. Treat an explicit status or expiration restriction as a lookup even without text.
-- [ ] Apply date comparisons to `expiration_date` using the same definition of today as `Member.is_membership_expired()` in `members/models.py`. The app currently uses UTC.
-- [ ] Paginate broad results with Django's `Paginator` (proposed 25 per page), preserve filters in links, and reset to page one on edits.
+- [x] Add **Expired members** and **Expiring soon** to the idle page and the matching options to Filters. Retain the existing collapsed choices.
+- [x] Use one GET form with `q`, `status`, and `expiry` (`expired` or `soon`) so a name or number can narrow a filtered list. Treat an explicit status or expiration restriction as a lookup even without text.
+- [x] Apply date comparisons to `expiration_date` using the same definition of today as `Member.is_membership_expired()` in `members/models.py`. The app currently uses UTC.
+- [x] Paginate broad results with Django's `Paginator` (25 per page), preserve filters in links, and reset to page one on edits.
 - [ ] **Review** the 30-day boundaries, filtered searches, and shortcut results. Decide whether the older filters are still useful.
 
 ### Phase 4 — Enable live search

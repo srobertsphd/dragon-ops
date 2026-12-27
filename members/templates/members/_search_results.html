@@ -1,11 +1,15 @@
-{% if has_lookup or status_filter != 'all' %}
-    <div class="mt-3 mb-2 small text-body-secondary">
-        {% if has_lookup %}
-            <strong>{{ members|length }} match{{ members|length|pluralize:",es" }}</strong>
+{% if has_lookup %}
+    <div class="search-summary d-flex flex-wrap align-items-center gap-2 mt-3 mb-2 small text-body-secondary">
+        <strong>{{ page.paginator.count }} match{{ page.paginator.count|pluralize:",es" }}</strong>
+        {% if filter_label %}
+            <a class="applied-filter" href="{% url 'members:search' %}{% if query %}?q={{ query|urlencode }}{% endif %}">
+                <span class="visually-hidden">Remove filters </span>{{ filter_label }}
+                <span aria-hidden="true">×</span>
+            </a>
         {% endif %}
-        {% if recent_filter %} · Joined or reactivated · {{ recent_label }}
-        {% elif browse_range %} · Last names {{ browse_range }}{% endif %}
-        {% if status_filter != 'all' %} {{ status_filter|title }} only{% endif %}
+        {% if page.has_other_pages %}
+            {% include "members/_search_pagination.html" %}
+        {% endif %}
     </div>
 {% endif %}
 
@@ -47,6 +51,11 @@
             </a>
         {% endfor %}
     </div>
+    {% if page.has_other_pages %}
+        <div class="d-flex justify-content-center mt-3 small">
+            {% include "members/_search_pagination.html" %}
+        </div>
+    {% endif %}
 {% elif has_lookup %}
     <div class="text-center py-3">
         <h2 class="h5">No members found</h2>
