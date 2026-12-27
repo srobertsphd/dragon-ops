@@ -40,7 +40,7 @@ def test_search_requires_login(client):
 def test_idle_search(search_client, member):
     response = search_client.get("/search/", {"q": "  "})
     html = response.content.decode().split('<section class="card"')[1]
-    assert not response.context["has_lookup"]
+    assert not response.context["lookup"]
     assert response.context["active_members_count"] == 1
     assert response.context["total_payments_count"] == 0
     assert response.context["available_ids_count"] == 999
@@ -67,11 +67,11 @@ def test_lookup_results(search_client, member, params):
     assert 'href="/search/">Clear</a>' in html
 
 
-def test_status_filter_and_no_matches(search_client, member):
-    response = search_client.get("/search/", {"q": "Smith", "status": "inactive"})
+def test_no_matches(search_client, member):
+    response = search_client.get("/search/", {"q": "Jones"})
     html = response.content.decode()
     assert "0 matches" in html and "No members found" in html
-    assert "Inactive only" in html and 'value="Smith"' in html
+    assert 'value="Jones"' in html
     assert "Available IDs" not in html and "Alex Smith" not in html
     assert "total_payments_count" not in response.context
     assert "Add Member" not in html.split('<section class="card"')[1]
@@ -177,17 +177,18 @@ def test_number_lookup_only_matches_current_holder(search_client, member, query)
     )
     response = search_client.get("/search/", {"q": query})
     assert list(response.context["members"]) == [member]
-    assert not search_client.get(
-        "/search/", {"q": query, "status": "inactive"}
-    ).context["members"]
     by_name = search_client.get("/search/", {"q": "Previous Holder"})
     assert list(by_name.context["members"]) == [previous]
     assert "search-number" not in by_name.content.decode()
 
 
-def test_hash_is_encoded_in_status_links(search_client, member):
-    response = search_client.get("/search/?q=%23124")
-    assert 'href="?status=active&amp;q=%23124"' in response.content.decode()
+def test_lookup_links_start_fresh(search_client, member):
+    html = search_client.get("/search/?q=%23124").content.decode()
+    assert ">More Lookups</summary>" in html
+    for lookup in ("status=active", "status=all", "expiry=soon", "recent=30", "browse=A-C"):
+        assert f'href="?{lookup}"' in html
+    assert 'type="hidden"' not in html.split('role="search"')[1].split("</form>")[0]
+    assert "applied-filter" not in html
 
 
 @pytest.mark.parametrize("query", ["#0", "1001", "9" * 40, "#" + "9" * 40])
@@ -198,14 +199,11 @@ def test_out_of_range_id_returns_empty_results(search_client, member, query):
 
 
 @pytest.mark.parametrize("query", ["Alex Smith", "#124"])
-def test_query_overrides_old_lists_but_keeps_status(search_client, member, query):
-    params = {"q": query, "recent": "30", "browse": "A-C", "status": "active"}
+def test_query_ignores_all_previous_lookups(search_client, member, query):
+    params = {"q": query, "recent": "30", "browse": "A-C", "status": "inactive", "expiry": "soon"}
     response = search_client.get("/search/", params)
     assert list(response.context["members"]) == [member]
-    assert response.context["recent_filter"] == response.context["browse_range"] == ""
-    assert response.context["status_filter"] == "active"
-    params["status"] = "inactive"
-    assert not search_client.get("/search/", params).context["members"]
+    assert parse_qs(response.context["page_query"]) == {"q": [query]}
 
 
 @pytest.fixture
@@ -239,43 +237,41 @@ def test_expiry_lookup_boundaries_and_order(search_client, expiry_members, expir
     idle = search_client.get("/search/").content.decode()
     assert f'href="?expiry={expiry}"' in idle
     result = search_client.get("/search/", {"expiry": expiry})
-    assert result.context["status_filter"] == "active"
+    assert all(m.status == "active" for m in result.context["members"])
     assert [m.expiration_date for m in result.context["members"]] == [
         expiry_members + timedelta(days=offset) for offset in offsets
     ]
     html = result.content.decode()
     assert 'class="search-shortcuts' not in html
-    assert 'name="status" value="active"' in html
-    assert f'name="expiry" value="{expiry}"' in html
-    assert "Active · " in html and "Active Members" not in html
+    assert 'name="status"' not in html and 'name="expiry"' not in html
+    assert "2 matches" in html and "Active Members" not in html
 
 
-@pytest.mark.parametrize("query", ["Alex Sm", "#124"])
-def test_expiry_search_and_removal(search_client, expiry_members, member, query):
-    response = search_client.get("/search/", {"q": query, "expiry": "expired"})
-    assert list(response.context["members"]) == [member]
-    empty = search_client.get("/search/", {"q": query, "expiry": "soon"})
-    assert not empty.context["members"]
-    html = empty.content.decode()
-    assert "No members found" in html
-    assert 'class="applied-filter" href="/search/?q=' in html
-    assert "Remove filters" in html
+@pytest.mark.parametrize("status,count", [("all", 8), ("active", 5), ("inactive", 2)])
+def test_status_lists(search_client, expiry_members, status, count):
+    result = search_client.get("/search/", {"status": status})
+    members = result.context["members"]
+    assert len(members) == count
+    if status != "all":
+        assert all(m.status == status for m in members)
 
 
-def test_status_only_lookup_and_invalid_expiry(search_client, expiry_members):
-    result = search_client.get("/search/", {"status": "inactive", "expiry": "bad"})
-    assert [m.status for m in result.context["members"]] == ["inactive", "inactive"]
-    assert result.context["expiry"] == ""
-    assert not search_client.get("/search/", {"expiry": "bad"}).context["has_lookup"]
+def test_legacy_lookup_drops_stale_status(search_client, expiry_members):
+    response = search_client.get("/search/?browse=S-U&status=inactive")
+    assert len(response.context["members"]) == 8
+    assert response.context["page_query"] == "browse=S-U"
+    assert not search_client.get("/search/?expiry=bad").context["lookup"]
 
 
 @pytest.mark.parametrize(
     "params",
     [
-        {"q": "Smith", "status": "active", "expiry": "expired"},
-        {"recent": "30", "status": "active"},
+        {"q": "Smith"},
+        {"expiry": "expired"},
+        {"recent": "30"},
         {"browse": "S-U"},
         {"status": "active"},
+        {"status": "all"},
     ],
 )
 def test_stable_pagination_and_filter_links(search_client, member, params):
@@ -288,28 +284,21 @@ def test_stable_pagination_and_filter_links(search_client, member, params):
                 date_joined=member.date_joined,
                 expiration_date=member.expiration_date,
             )
-            for _ in range(25)
+            for _ in range(50)
         ]
     )
     first = search_client.get("/search/", params)
     second = search_client.get("/search/", {**params, "page": 2})
     assert first.context["page"].number == 1
     assert second.context["page"].number == 2
-    assert len(first.context["members"]) == 25
+    assert len(first.context["members"]) == 50
     assert len(second.context["members"]) == 1
-    assert "26 matches" in second.content.decode()
+    assert "51 matches" in second.content.decode()
     assert 'rel="next"' in first.content.decode()
+    assert "Next →" in first.content.decode()
+    assert "← Previous" in second.content.decode()
     assert 'rel="prev"' in second.content.decode()
     assert "page=2" not in second.content.decode().split("</form>")[0]
     assert parse_qs(first.context["page_query"]) == {k: [v] for k, v in params.items()}
     combined = [*first.context["members"], *second.context["members"]]
     assert [m.pk for m in combined] == sorted(Member.objects.values_list("pk", flat=True))
-
-
-def test_switching_expiry_and_status_keeps_query(search_client, expiry_members):
-    html = search_client.get("/search/?q=%23124&expiry=expired").content.decode()
-    assert 'href="?status=all&amp;q=%23124"' in html
-    assert 'href="?status=inactive&amp;q=%23124"' in html
-    assert 'href="?status=active&amp;q=%23124">Any' in html
-    assert 'href="?expiry=soon&amp;q=%23124"' in html
-    assert 'href="/search/?q=%23124"' in html

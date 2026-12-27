@@ -27,28 +27,22 @@ NAME_ORDER = ("last_name", "first_name", "member_uuid")
 MAX_MEMBER_ID = 1000
 
 
-def _search_params(params):
-    """Keep the form, filter links, and results on the same lookup."""
+def _lookup(params):
+    """Use one lookup per request, even for old links with multiple filters."""
     query = " ".join(params.get("q", "").split())
-    status = params.get("status", "all").strip()
-    recent = params.get("recent", "").strip()
-    browse = params.get("browse", "").strip()
-    expiry = params.get("expiry", "").strip()
-    if expiry not in EXPIRY_OPTIONS:
-        expiry = ""
-    if expiry:
-        status = "active"
-    if query or expiry or recent not in RECENT_OPTIONS:
-        recent = ""
-    if query or expiry or recent or browse not in BROWSE_RANGES:
-        browse = ""
-    return {
-        "query": query,
-        "expiry": expiry,
-        "status_filter": status if status in STATUS_OPTIONS else "all",
-        "recent_filter": recent,
-        "browse_range": browse,
-    }
+    if query:
+        return "q", query
+
+    for key, choices in (
+        ("expiry", EXPIRY_OPTIONS),
+        ("recent", RECENT_OPTIONS),
+        ("browse", BROWSE_RANGES),
+        ("status", STATUS_OPTIONS),
+    ):
+        value = params.get(key, "").strip()
+        if value in choices:
+            return key, value
+    return "", ""
 
 
 def _name_matches(queryset, query):
@@ -71,26 +65,12 @@ def _name_matches(queryset, query):
     )
 
 
-def _search_members(
-    *, query, status_filter, recent_filter, browse_range, expiry, today, soon_cutoff
-):
+def _search_members(lookup, value, today, soon_cutoff):
     members = Member.objects.select_related("member_type")
-    if status_filter != "all":
-        members = members.filter(status=status_filter)
-
-    if expiry == "expired":
-        members = members.filter(expiration_date__lt=today).order_by(
-            "-expiration_date", *NAME_ORDER
-        )
-    elif expiry == "soon":
-        members = members.filter(expiration_date__range=(today, soon_cutoff)).order_by(
-            "expiration_date", *NAME_ORDER
-        )
-
-    if query:
-        number = query.removeprefix("#").strip()
+    if lookup == "q":
+        number = value.removeprefix("#").strip()
         if not number.isdecimal():
-            return _name_matches(members, query)
+            return _name_matches(members, value)
 
         # Bound the conversion before passing a user-supplied integer to the DB.
         digits = number.lstrip("0")
@@ -101,44 +81,31 @@ def _search_members(
             return members.none()
         return members.filter(member_id=member_id)
 
-    if expiry:
-        return members
+    if lookup == "expiry":
+        active = members.filter(status="active")
+        if value == "expired":
+            return active.filter(expiration_date__lt=today).order_by(
+                "-expiration_date", *NAME_ORDER
+            )
+        return active.filter(expiration_date__range=(today, soon_cutoff)).order_by(
+            "expiration_date", *NAME_ORDER
+        )
 
-    if recent_filter:
-        cutoff_date = today - timedelta(days=int(recent_filter))
+    if lookup == "recent":
+        cutoff_date = today - timedelta(days=int(value))
         return members.filter(
             Q(date_joined__gte=cutoff_date) | Q(date_reactivated__gte=cutoff_date)
         ).order_by(Coalesce("date_reactivated", "date_joined").desc(), *NAME_ORDER)
 
-    if browse_range:
+    if lookup == "browse":
         letters = Q()
-        for letter in BROWSE_RANGES[browse_range]:
+        for letter in BROWSE_RANGES[value]:
             letters |= Q(last_name__istartswith=letter)
-        return members.filter(letters).order_by(*NAME_ORDER)
+        members = members.filter(letters)
+    elif lookup == "status" and value != "all":
+        members = members.filter(status=value)
 
-    if status_filter != "all":
-        return members.order_by(*NAME_ORDER)
-
-    return None
-
-
-def _filter_label(params):
-    expiry = params["expiry"]
-    status_filter = params["status_filter"]
-    recent_filter = params["recent_filter"]
-    browse_range = params["browse_range"]
-    if expiry == "expired":
-        return "Active · Expired"
-    if expiry == "soon":
-        return "Active · Expiring within 30 days"
-    labels = []
-    if status_filter != "all":
-        labels.append(f"{status_filter.title()} only")
-    if recent_filter:
-        labels.append(f"Joined or reactivated · {RECENT_OPTIONS[recent_filter]}")
-    elif browse_range:
-        labels.append(f"Last names {browse_range}")
-    return " · ".join(labels)
+    return members.order_by(*NAME_ORDER)
 
 
 @login_required
@@ -149,45 +116,33 @@ def landing_view(request):
 
 @login_required
 def search_view(request):
-    params = _search_params(request.GET)
+    lookup, value = _lookup(request.GET)
     today = timezone.now().date()
     soon_cutoff = today + timedelta(days=30)
-    members = _search_members(**params, today=today, soon_cutoff=soon_cutoff)
-    lookup = {
-        "q": params["query"],
-        "recent": params["recent_filter"],
-        "browse": params["browse_range"],
-    }
-    filters = {key: value for key, value in lookup.items() if value}
     context = {
-        **params,
+        "lookup": lookup,
+        "value": value,
+        "query": value if lookup == "q" else "",
         "today": today,
         "soon_cutoff": soon_cutoff,
-        "members": None,
-        "has_lookup": members is not None,
         "browse_ranges": BROWSE_RANGES.keys(),
         "status_options": STATUS_OPTIONS,
         "expiry_options": EXPIRY_OPTIONS,
         "recent_options": RECENT_OPTIONS,
-        "lookup_suffix": "&" + urlencode(filters) if filters else "",
-        "filter_label": _filter_label(params),
     }
-    if members is None:
+    if lookup:
+        members = _search_members(lookup, value, today, soon_cutoff)
+        page = Paginator(members, 50).get_page(request.GET.get("page"))
+        context.update(
+            members=page.object_list,
+            page=page,
+            page_query=urlencode({lookup: value}),
+        )
+    else:
         context.update(
             active_members_count=Member.objects.filter(status="active").count(),
             total_payments_count=Payment.objects.count(),
             available_ids_count=MAX_MEMBER_ID - len(Member.objects.get_taken_member_ids()),
-        )
-    else:
-        page = Paginator(members, 25).get_page(request.GET.get("page"))
-        if params["status_filter"] != "all":
-            filters["status"] = params["status_filter"]
-        if params["expiry"]:
-            filters["expiry"] = params["expiry"]
-        context.update(
-            members=page.object_list,
-            page=page,
-            page_query=urlencode(filters),
         )
 
     return render(request, "members/search.html", context)

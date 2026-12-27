@@ -1,13 +1,13 @@
 <nav class="search-pages d-flex align-items-center gap-2" aria-label="Member result pages">
     {% if page.has_previous %}
-        <a rel="prev" href="?{{ page_query }}&amp;page={{ page.previous_page_number }}" aria-label="Previous page">‹</a>
+        <a rel="prev" href="?{{ page_query }}&amp;page={{ page.previous_page_number }}">← Previous</a>
     {% else %}
-        <span aria-hidden="true">‹</span>
+        <span aria-disabled="true">← Previous</span>
     {% endif %}
     Page {{ page.number }} of {{ page.paginator.num_pages }}
     {% if page.has_next %}
-        <a rel="next" href="?{{ page_query }}&amp;page={{ page.next_page_number }}" aria-label="Next page">›</a>
+        <a rel="next" href="?{{ page_query }}&amp;page={{ page.next_page_number }}">Next →</a>
     {% else %}
-        <span aria-hidden="true">›</span>
+        <span aria-disabled="true">Next →</span>
     {% endif %}
 </nav>
