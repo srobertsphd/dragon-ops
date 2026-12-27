@@ -57,7 +57,7 @@ Work through one phase at a time. Add and run the relevant tests in each phase, 
 - [x] Use green for active and gray for inactive. Highlight active memberships expiring within 30 days in amber and overdue ones in red. Keep the status and warning text visible.
 - [x] Keep the authenticated `members:search` GET route at `/search/` in `members/urls.py`. In `members/views/search.py`, derive a single lookup state from the request.
 - [x] Only calculate active members, total payments, and available IDs for the idle page. Distinguish an empty result set from an unsubmitted search so zero matches never bring the statistics back.
-- [x] In `members/templates/members/search.html`, keep the GET form and Search button. Use a native `<details>` disclosure for Filters and a reset link to the bare search URL. Extract the count, rows, and empty message into `members/templates/members/_search_results.html`. Retain the existing `member_uuid` links.
+- [x] In `members/templates/members/search.html`, keep the GET form and Search button. Use a native `<details>` disclosure for Filters and a reset link to the bare search URL. Keep the filters, count, rows, and empty message together in `search.html`. Retain the existing `member_uuid` links.
 - [x] **Review** the idle page, matches, and zero results on desktop and mobile. Confirm Clear resets the form and no filters or statistics push the first match down.
 
 ### Phase 2 — Improve search matching
@@ -73,7 +73,7 @@ Work through one phase at a time. Add and run the relevant tests in each phase, 
 - [x] Add **Expired members** and **Expiring soon** to the idle page and the matching options to Filters. Retain the existing collapsed choices.
 - [x] Use one GET form with `q`, `status`, and `expiry` (`expired` or `soon`) so a name or number can narrow a filtered list. Treat an explicit status or expiration restriction as a lookup even without text.
 - [x] Apply date comparisons to `expiration_date` using the same definition of today as `Member.is_membership_expired()` in `members/models.py`. The app currently uses UTC.
-- [x] Paginate broad results with Django's `Paginator` (25 per page), preserve filters in links, and reset to page one on edits.
+- [x] Paginate broad results with Django's `Paginator` (25 per page), preserve filters in links, and reset to page one on edits. Reuse `members/includes/search_pagination.html` above and below the results.
 - [ ] **Review** the 30-day boundaries, filtered searches, and shortcut results. Decide whether the older filters are still useful.
 
 ### Phase 4 — Enable live search

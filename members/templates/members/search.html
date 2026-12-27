@@ -13,6 +13,8 @@
         <div class="card-header bg-primary text-white text-center">
             <h1 class="h4 my-1" id="search-heading">Member Search</h1>
         </div>
+
+        {# Club statistics #}
         {% if not has_lookup %}
             <div class="bg-light border-bottom text-center py-3 px-2">
                 <div class="row g-0 small">
@@ -29,6 +31,8 @@
             </div>
         {% endif %}
         <div class="card-body p-sm-4">
+
+            {# Member lookup #}
             <form method="get" role="search" class="member-search-controls d-flex flex-wrap justify-content-center gap-2 mx-auto">
                 {% if status_filter != 'all' %}
                     <input type="hidden" name="status" value="{{ status_filter }}">
@@ -43,18 +47,127 @@
                     <button type="submit" class="btn btn-primary">Search</button>
                 </div>
                 <a class="btn btn-outline-secondary" href="{% url 'members:search' %}">Clear</a>
+
+                {# Filters #}
                 <details>
                     <summary class="btn btn-outline-primary dropdown-toggle">Filters</summary>
-                    {% include "members/_search_filters.html" %}
+                    <div class="search-filters mt-2 rounded border bg-light">
+                        <div class="filter-pair">
+                            <div>
+                                <div class="small fw-semibold mb-2">Membership status</div>
+                                <div class="filter-options">
+                                    {% for status in status_options %}
+                                        <a {% if status_filter == status %}aria-current="true"{% endif %}
+                                           href="?status={{ status }}{% if status == 'active' and expiry %}&amp;expiry={{ expiry }}{% endif %}{{ lookup_suffix }}">{{ status|title }}</a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div>
+                                <div class="small fw-semibold mb-2">Expiration</div>
+                                <div class="filter-options">
+                                    <a {% if not expiry %}aria-current="true"{% endif %}
+                                       href="?status={{ status_filter }}{{ lookup_suffix }}">Any</a>
+                                    {% for value, label in expiry_options.items %}
+                                        <a {% if expiry == value %}aria-current="true"{% endif %}
+                                           href="?expiry={{ value }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">{{ label }}</a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <p class="small text-body-secondary my-2">Expiration applies to active members. Expiring soon covers today through {{ soon_cutoff|date:'M j' }}.</p>
+                        <div class="small fw-semibold border-top pt-3 mb-2">Recently joined or reactivated</div>
+                        <div class="filter-options">
+                            {% for days, label in recent_options.items %}
+                                <a {% if recent_filter == days %}aria-current="true"{% endif %}
+                                   href="?recent={{ days }}&amp;status={{ status_filter }}">{{ label }}</a>
+                            {% endfor %}
+                        </div>
+                        <div class="small fw-semibold mt-3 mb-2">Browse by last name</div>
+                        <div class="filter-options browse-options">
+                            {% for letters in browse_ranges %}
+                                <a {% if browse_range == letters %}aria-current="true"{% endif %}
+                                   href="?browse={{ letters }}&amp;status={{ status_filter }}">{{ letters }}</a>
+                            {% endfor %}
+                        </div>
+                    </div>
                 </details>
             </form>
+
+            {# Expiration shortcuts #}
             {% if not has_lookup %}
                 <div class="search-shortcuts d-flex flex-wrap justify-content-center gap-2 mt-3">
                     <a href="?expiry=expired" class="lookup-expired">Expired members</a>
                     <a href="?expiry=soon" class="lookup-soon" title="Expiring today or in the next 30 days">Expiring soon</a>
                 </div>
             {% endif %}
-            {% include "members/_search_results.html" %}
+
+            {# Match count and applied filters #}
+            {% if has_lookup %}
+                <div class="search-summary d-flex flex-wrap align-items-center gap-2 mt-3 mb-2 small text-body-secondary">
+                    <strong>{{ page.paginator.count }} match{{ page.paginator.count|pluralize:",es" }}</strong>
+                    {% if filter_label %}
+                        <a class="applied-filter" href="{% url 'members:search' %}{% if query %}?q={{ query|urlencode }}{% endif %}">
+                            <span class="visually-hidden">Remove filters </span>{{ filter_label }}
+                            <span aria-hidden="true">×</span>
+                        </a>
+                    {% endif %}
+                    {% if page.has_other_pages %}
+                        {% include "members/includes/search_pagination.html" %}
+                    {% endif %}
+                </div>
+            {% endif %}
+
+
+            {# Member results #}
+            {% if members %}
+                <div class="border rounded overflow-hidden">
+                    <div class="search-columns">
+                        <span>Member</span>
+                        <span>Type</span>
+                        <span>Status</span>
+                        <span>Expiration</span>
+                    </div>
+                    {% for member in members %}
+                        <a href="{% url 'members:member_detail' member.member_uuid %}" class="search-result">
+                            <span class="search-identity">
+                                <span>
+                                    <strong>{{ member.full_name }}</strong>
+                                    {% if member.member_id %}<span class="small text-secondary ms-1">#{{ member.member_id }}</span>{% endif %}
+                                </span>
+                                {% if member.email %}<span class="search-email d-block small text-body-secondary">{{ member.email }}</span>{% endif %}
+                            </span>
+                            <span class="search-type small"><span class="visually-hidden">Type </span>{{ member.member_type }}</span>
+                            <span class="search-status {{ member.status }}">{{ member.get_status_display }}</span>
+                            {% if member.status == 'active' and member.expiration_date < today %}
+                                <span class="search-expiration expired">
+                                    <strong class="d-block">Expired</strong>
+                                    {{ member.expiration_date|date:"M j, Y" }}
+                                </span>
+                            {% elif member.status == 'active' and member.expiration_date <= soon_cutoff %}
+                                <span class="search-expiration soon">
+                                    <strong class="d-block">Expiring soon</strong>
+                                    {{ member.expiration_date|date:"M j, Y" }}
+                                </span>
+                            {% else %}
+                                <span class="search-expiration text-body-secondary">
+                                    <span class="d-md-none">{% if member.expiration_date < today %}Expired{% else %}Expires{% endif %}</span>
+                                    {{ member.expiration_date|date:"M j, Y" }}
+                                </span>
+                            {% endif %}
+                        </a>
+                    {% endfor %}
+                </div>
+                {% if page.has_other_pages %}
+                    <div class="d-flex justify-content-center mt-3 small">
+                        {% include "members/includes/search_pagination.html" %}
+                    </div>
+                {% endif %}
+            {% elif has_lookup %}
+                <div class="text-center py-3">
+                    <h2 class="h5">No members found</h2>
+                    <p class="text-muted mb-0">Try another name or member ID, or clear the filters.</p>
+                </div>
+            {% endif %}
         </div>
     </section>
 </div>
