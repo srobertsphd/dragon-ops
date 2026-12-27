@@ -59,7 +59,7 @@ def test_lookup_results(search_client, member, params):
     link = reverse("members:member_detail", args=[member.member_uuid])
     assert html.index('name="q"') < html.index("1 match<") < html.index(link)
     assert "<details>" in html
-    assert "Alex Smith" in html and "#124" in html
+    assert "Alex Smith" in html and "Member number </span>124</span>" in html
     assert "Regular" in html and "alex@example.com" in html
     assert "Expired" in html and "search-status active" in html
     assert "active_members_count" not in response.context
@@ -182,7 +182,7 @@ def test_number_lookup_only_matches_current_holder(search_client, member, query)
     ).context["members"]
     by_name = search_client.get("/search/", {"q": "Previous Holder"})
     assert list(by_name.context["members"]) == [previous]
-    assert "#124" not in by_name.content.decode()
+    assert "search-number" not in by_name.content.decode()
 
 
 def test_hash_is_encoded_in_status_links(search_client, member):

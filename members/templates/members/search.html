@@ -122,7 +122,10 @@
             {% if members %}
                 <div class="border rounded overflow-hidden">
                     <div class="search-columns">
-                        <span>Member</span>
+                        <span class="search-identity">
+                            <span class="text-center">Member #</span>
+                            <span>Member</span>
+                        </span>
                         <span>Type</span>
                         <span>Status</span>
                         <span>Expiration</span>
@@ -130,9 +133,15 @@
                     {% for member in members %}
                         <a href="{% url 'members:member_detail' member.member_uuid %}" class="search-result">
                             <span class="search-identity">
-                                <span>
+                                <span class="search-name">
+                                    <span class="text-center">
+                                        {% if member.member_id %}
+                                            <span class="badge bg-primary text-white search-number"><span class="visually-hidden">Member number </span>{{ member.member_id }}</span>
+                                        {% else %}
+                                            <span class="text-secondary d-none d-md-inline" aria-hidden="true">—</span>
+                                        {% endif %}
+                                    </span>
                                     <strong>{{ member.full_name }}</strong>
-                                    {% if member.member_id %}<span class="small text-secondary ms-1">#{{ member.member_id }}</span>{% endif %}
                                 </span>
                                 {% if member.email %}<span class="search-email d-block small text-body-secondary">{{ member.email }}</span>{% endif %}
                             </span>
