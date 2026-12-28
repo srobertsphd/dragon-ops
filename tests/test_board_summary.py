@@ -260,9 +260,8 @@ class TestBoardSummaryView:
     def test_reports_page_links_to_board_summary(self, client):
         response = client.get("/reports/")
         assert response.status_code == 200
-        assert b"Board Summary Report" in response.content
+        assert b"Board summary" in response.content
         assert b"/reports/board-summary/" in response.content
-        assert b"btn-dark" in response.content
 
     @patch("members.views.reports.timezone.localdate", return_value=date(2027, 1, 7))
     def test_previous_month_previews_on_open(self, localdate, client):

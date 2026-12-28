@@ -177,7 +177,7 @@ class TestBackupURLResolution:
 
 @pytest.mark.django_db
 class TestReportsLandingPageTemplate:
-    """Test reports landing page includes backup card."""
+    """Test backup options on the reports landing page."""
 
     @pytest.fixture
     def staff_user(self, db):
@@ -195,15 +195,10 @@ class TestReportsLandingPageTemplate:
         client.login(username="staffuser", password="testpass")
         return client
 
-    def test_reports_landing_page_includes_backup_card(self, client):
-        """Test that reports landing page includes Database Backup card."""
+    def test_reports_landing_page_includes_both_backups(self, client):
         response = client.get("/reports/")
         assert response.status_code == 200
-        # Check that backup card elements are present
-        assert b"Backup to JSON" in response.content
-        assert b"download backup" in response.content.lower()
-        # Check that download backup link is present
-        assert (
-            b"download_backup" in response.content
-            or b"backup-download" in response.content
-        )
+        assert b"JSON backup" in response.content
+        assert b"/reports/backup-download/" in response.content
+        assert b"CSV backup" in response.content
+        assert b"/reports/csv-backup/" in response.content

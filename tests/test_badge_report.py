@@ -133,7 +133,7 @@ class TestBadgesView:
     def test_reports_page_links_to_badges(self, client):
         response = client.get("/reports/")
         assert response.status_code == 200
-        assert b"Print Badges" in response.content
+        assert b"Name badges" in response.content
         assert b"/reports/badges/" in response.content
 
     def test_defaults_are_last_30_days_through_today(self, client):
