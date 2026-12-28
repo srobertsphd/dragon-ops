@@ -3,250 +3,107 @@
 {% block title %}Reports - ALANO CLUB{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-10">
-            <div class="card">
-                <div class="card-header text-center bg-primary text-white">
-                    <h1 class="mb-0">
-                        <i class="bi bi-file-text me-2"></i>
-                        Reports
-                    </h1>
-                </div>
-                <div class="card-body">
-                    <div class="row g-4 mt-2">
-                        <!-- === BLUE: View/Print === -->
-                        <div class="col-md-6">
-                            <div class="card h-100 border-primary">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-people-fill text-primary" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Current Members Report</h3>
-                                    <p class="card-text text-muted">
-                                        View all active members with their payment history. Download as PDF.
-                                    </p>
-                                    <a href="{% url 'members:current_members_report' %}" class="btn btn-primary">
-                                        <i class="bi bi-file-text me-2"></i>
-                                        View Report
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
+<div class="reports-directory mx-auto mb-4">
+    <h1 class="h3 fw-semibold mb-2">Reports</h1>
 
-                        <div class="col-md-6">
-                            <div class="card h-100 border-primary">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-list-ul text-primary" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Member Report One Line</h3>
-                                    <p class="card-text text-muted">
-                                        View all active members on one line with amount due and last payment. Print to PDF.
-                                    </p>
-                                    <a href="{% url 'members:member_report_one_line' %}" class="btn btn-primary">
-                                        <i class="bi bi-file-text me-2"></i>
-                                        View Report
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-primary">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-person-badge text-primary" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Available Badge Numbers</h3>
-                                    <p class="card-text text-muted">
-                                        Print the next available badge numbers with blank lines for name, receipt, and notes.
-                                    </p>
-                                    <a href="{% url 'members:available_badge_numbers' %}" class="btn btn-primary">
-                                        <i class="bi bi-printer me-2"></i>
-                                        View Report
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-primary">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-printer text-primary" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Print Address Labels</h3>
-                                    <p class="card-text text-muted">
-                                        Generate printable PDF address labels for milestone members by month. Formatted for U-line S-5042 / Avery 5160 sheets.
-                                    </p>
-                                    <a href="{% url 'members:address_labels' %}" class="btn btn-primary">
-                                        <i class="bi bi-file-earmark-pdf me-2"></i>
-                                        Print Address Labels
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-primary">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-person-badge text-primary" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Print Badges</h3>
-                                    <p class="card-text text-muted">
-                                        Print name badges for new and reactivated members on Avery L4787 sheets (80 × 50 mm, 10 per sheet).
-                                    </p>
-                                    <a href="{% url 'members:badges' %}" class="btn btn-primary">
-                                        <i class="bi bi-printer me-2"></i>
-                                        Print Badges
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- === GREEN: Data Exports === -->
-                        <div class="col-md-6">
-                            <div class="card h-100 border-success">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-envelope text-success" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Newsletter Export</h3>
-                                    <p class="card-text text-muted">
-                                        Generate Excel file with active member data formatted for newsletter distribution.
-                                    </p>
-                                    <a href="{% url 'members:newsletter_export' %}" class="btn btn-success">
-                                        <i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>
-                                        Download Excel
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-success">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-person-plus text-success" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">New Member Export</h3>
-                                    <p class="card-text text-muted">
-                                        Export new members (active members who joined within a selected date range) to Excel.
-                                    </p>
-                                    <a href="{% url 'members:new_member_export' %}" class="btn btn-success">
-                                        <i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>
-                                        Export New Members
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-success">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-calendar-event text-success" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Milestone Export</h3>
-                                    <p class="card-text text-muted">
-                                        Export active members whose milestone dates (anniversaries) fall within a selected date range to Excel.
-                                    </p>
-                                    <a href="{% url 'members:milestone_export' %}" class="btn btn-success">
-                                        <i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>
-                                        Export Milestones
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-success">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-calendar-x text-success" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Expires Two Months</h3>
-                                    <p class="card-text text-muted">
-                                        Export active members whose expiration dates are 60+ days ago (expired 2+ months ago).
-                                    </p>
-                                    <a href="{% url 'members:expires_two_months' %}" class="btn btn-success">
-                                        <i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>
-                                        Export Expired
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-success">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-cash-stack text-success" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Recent Payments Report</h3>
-                                    <p class="card-text text-muted">
-                                        View all payments from the last year. Download as CSV for accounting.
-                                    </p>
-                                    <a href="{% url 'members:recent_payments_report' %}" class="btn btn-success">
-                                        <i class="bi bi-file-earmark-spreadsheet me-2"></i>
-                                        View Report
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- === ORANGE: Member Actions === -->
-                        <div class="col-md-6">
-                            <div class="card h-100 border-warning">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-person-x text-warning" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Deactivate Expired Members</h3>
-                                    <p class="card-text text-muted">
-                                        Review and deactivate members expired 90+ days with no payment after expiration.
-                                    </p>
-                                    <a href="{% url 'members:deactivate_expired_members' %}" class="btn btn-warning">
-                                        <i class="bi bi-person-x me-2"></i>
-                                        View Members
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-dark">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-clipboard-data text-dark" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Board Summary Report</h3>
-                                    <p class="card-text text-muted">
-                                        One-page summary of active members, dues received, and membership health.
-                                    </p>
-                                    <a href="{% url 'members:board_summary' %}" class="btn btn-dark">
-                                        <i class="bi bi-file-earmark-pdf me-2"></i>
-                                        View Report
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- === RED: Backups === -->
-                        <div class="col-md-6">
-                            <div class="card h-100 border-danger">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-file-earmark-zip text-danger" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Back up to CSVs</h3>
-                                    <p class="card-text text-muted">
-                                        Download member and payment data as CSV files in a ZIP.
-                                    </p>
-                                    <a href="{% url 'members:csv_backup_export' %}" class="btn btn-danger">
-                                        <i class="bi bi-file-earmark-zip me-2"></i>
-                                        Back up to CSVs
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="card h-100 border-danger">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-server text-danger" style="font-size: 3rem;"></i>
-                                    <h3 class="card-title mt-3">Backup to JSON</h3>
-                                    <p class="card-text text-muted">
-                                        Download member and payment data as a JSON file.
-                                    </p>
-                                    <a href="{% url 'members:download_backup' %}" class="btn btn-danger">
-                                        <i class="bi bi-download me-2"></i>
-                                        Download Backup
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <section class="report-group" aria-labelledby="view-reports">
+        <h2 id="view-reports"><i class="bi bi-files" aria-hidden="true"></i>Reports</h2>
+        <div>
+            <a class="report-link" href="{% url 'members:current_members_report' %}">
+                <strong>Current members</strong>
+                <span class="report-description">Last 3 payments per active member</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:member_report_one_line' %}">
+                <strong>One-line member list</strong>
+                <span class="report-description">Amount due and last payment</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:recent_payments_report' %}">
+                <strong>Recent payments</strong>
+                <span class="report-description">Past 12 months, with a CSV option</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:board_summary' %}">
+                <strong>Board summary</strong>
+                <span class="report-description">Membership and dues on one page</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
         </div>
-    </div>
+    </section>
+
+    <section class="report-group" aria-labelledby="printing">
+        <h2 id="printing"><i class="bi bi-printer" aria-hidden="true"></i>Printing</h2>
+        <div>
+            <a class="report-link" href="{% url 'members:badges' %}">
+                <strong>Name badges</strong>
+                <span class="report-description">New and reactivated members</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:available_badge_numbers' %}">
+                <strong>Available badge numbers</strong>
+                <span class="report-description">Sign-up sheet with space for notes</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:address_labels' %}">
+                <strong>Address labels</strong>
+                <span class="report-description">Milestone members by month</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+        </div>
+    </section>
+
+    <section class="report-group report-excel" aria-labelledby="excel-files">
+        <h2 id="excel-files"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel files</h2>
+        <div>
+            <a class="report-link" href="{% url 'members:newsletter_export' %}">
+                <strong>Newsletter list</strong>
+                <span class="report-description">All active members</span>
+                <span class="report-action">Download <i class="bi bi-download" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:new_member_export' %}">
+                <strong>New members</strong>
+                <span class="report-description">Choose a range of join dates</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:milestone_export' %}">
+                <strong>Milestones</strong>
+                <span class="report-description">Choose a range of anniversary dates</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:expires_two_months' %}">
+                <strong>Expired 60+ days</strong>
+                <span class="report-description">Members still marked active</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+        </div>
+    </section>
+
+    <section class="report-group" aria-labelledby="backups">
+        <h2 id="backups"><i class="bi bi-server" aria-hidden="true"></i>Backups</h2>
+        <div>
+            <a class="report-link" href="{% url 'members:csv_backup_export' %}">
+                <strong>CSV backup</strong>
+                <span class="report-description">Member and payment files in a ZIP</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+            <a class="report-link" href="{% url 'members:download_backup' %}">
+                <strong>JSON backup</strong>
+                <span class="report-description">Database backup in one file</span>
+                <span class="report-action">Download <i class="bi bi-download" aria-hidden="true"></i></span>
+            </a>
+        </div>
+    </section>
+
+    <section class="report-group report-review" aria-labelledby="member-status">
+        <h2 id="member-status"><i class="bi bi-person-check" aria-hidden="true"></i>Status</h2>
+        <div>
+            <a class="report-link" href="{% url 'members:deactivate_expired_members' %}">
+                <strong>Review for deactivation</strong>
+                <span class="report-description">Expired 90+ days, no payments since</span>
+                <span class="report-action">Open <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            </a>
+        </div>
+    </section>
 </div>
 {% endblock %}
-

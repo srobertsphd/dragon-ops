@@ -1,18 +1,32 @@
-"""
-Tests for Reports Views
+"""Tests for the reports directory and expired member review."""
 
-Tests the reports view:
-- deactivate_expired_members_report_view()
-"""
-
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from django.contrib.auth.models import User
 from django.test import Client
+from django.utils.html import strip_tags
 
 from members.models import Member, MemberType, Payment, PaymentMethod
+
+
+@pytest.mark.django_db
+def test_report_links_distinguish_immediate_downloads_from_pages(admin_client):
+    response = admin_client.get("/reports/")
+    assert response.status_code == 200
+    links = re.findall(
+        r'<a\b[^>]*href="(/reports/[^"]+/)"[^>]*>(.*?)</a>',
+        response.content.decode(),
+        re.DOTALL,
+    )
+    assert len(links) == len({url for url, _ in links}) == 14
+    downloads = {"/reports/newsletter/", "/reports/backup-download/"}
+    assert downloads <= {url for url, _ in links}
+    for url, label in links:
+        action = "Download" if url in downloads else "Open"
+        assert strip_tags(label).strip().endswith(action), url
 
 
 @pytest.mark.django_db
